@@ -1,0 +1,3050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CarbonONE – Ultra-Realistic 3D HEFA Refinery Digital Twin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #070d19;
+      color: #e2e8f0;
+      user-select: none;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+    /* Custom thin dark scrollbars */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.55); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.85); }
+
+    /* Projected 3D Equipment Tags */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+    .equip-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      background: rgba(9, 15, 28, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #f8fafc;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(5px);
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+      white-space: nowrap;
+    }
+    .equip-label::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      transform: translateX(-50%);
+      width: 1px;
+      height: 5px;
+      background: rgba(56, 189, 248, 0.75);
+    }
+    .equip-label:hover, .equip-label.active {
+      background: rgba(2, 132, 199, 0.96);
+      border-color: #7dd3fc;
+      color: #ffffff;
+      transform: translate(-50%, -108%) scale(1.1);
+      z-index: 25;
+    }
+    .equip-label.zone-1 { border-left: 3px solid #f59e0b; }
+    .equip-label.zone-2 { border-left: 3px solid #3b82f6; }
+    .equip-label.zone-3 { border-left: 3px solid #10b981; }
+
+    /* SCADA Glass Panels */
+    .scada-panel {
+      background: rgba(9, 15, 28, 0.90);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(51, 65, 85, 0.8);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+    }
+    .pulse-dot {
+      animation: pulseGlow 2s infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="fixed inset-0 z-50 bg-slate-950 flex flex-col items-center justify-center transition-opacity duration-500">
+    <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-sky-600 flex items-center justify-center mb-3 shadow-lg animate-pulse">
+      <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+      </svg>
+    </div>
+    <div class="font-bold text-white text-base tracking-wide">Carbon<span class="text-emerald-400">ONE</span> HEFA Digital Twin</div>
+    <div id="loading-status" class="text-xs font-mono-tech text-sky-300 mt-1">Generating PBR Textures, HDRI Environment &amp; CAD Vessels...</div>
+  </div>
+
+  <!-- 3D Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Projected 3D Equipment Tag Layer -->
+  <div id="labels-layer"></div>
+
+  <!-- Notification Toast -->
+  <div id="toast-banner" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-lg bg-slate-900/95 border border-sky-500/70 text-xs font-medium text-sky-200 shadow-2xl"></div>
+
+  <!-- TOP SCADA HEADER BAR -->
+  <header class="fixed top-0 left-0 right-0 z-30 h-14 scada-panel border-t-0 border-x-0 px-3 sm:px-5 flex items-center justify-between gap-2">
+    <!-- Branding & Title -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 via-teal-600 to-sky-700 flex items-center justify-center shadow-inner border border-emerald-300/30 shrink-0">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="font-bold tracking-tight text-white text-sm sm:text-base">Carbon<span class="text-emerald-400">ONE</span></span>
+          <span class="hidden md:inline-block text-[10px] font-mono-tech uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/35">
+            Preliminary PFD Digital Twin
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-300 truncate">Bacterial Lipid to Sustainable Aviation Fuel (HEFA Process Facility)</p>
+      </div>
+    </div>
+
+    <!-- Center Telemetry Mode Badge -->
+    <div class="hidden xl:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-700 text-[11px]">
+      <span id="sim-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
+      <span id="sim-status-text" class="font-mono-tech text-emerald-300 font-semibold">DEMO SIM ACTIVE</span>
+      <span class="text-slate-600">|</span>
+      <span class="text-slate-400">PFD Basis: <strong class="text-amber-300 font-normal">Preliminary Design</strong></span>
+    </div>
+
+    <!-- Right Quick Visualization Mode Toggles -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-toggle-cutaway" onclick="toggleGlobalCutaway()" title="Toggle Transparent / Internal Cutaway X-Ray Mode" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 transition flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-slate-500" id="dot-cutaway"></span>
+        <span>Cutaway</span>
+      </button>
+      <button id="btn-toggle-labels" onclick="toggleLabels()" title="Toggle 3D Equipment Tags" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-600/25 border border-sky-500/50 text-sky-200 hover:bg-sky-600/40 transition flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-sky-400" id="dot-labels"></span>
+        <span class="hidden sm:inline">Tags</span>
+      </button>
+      <button id="btn-toggle-pipes" onclick="togglePipelines()" title="Toggle Process Piping" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-600/25 border border-sky-500/50 text-sky-200 hover:bg-sky-600/40 transition flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-sky-400" id="dot-pipes"></span>
+        <span class="hidden md:inline">Piping</span>
+      </button>
+      <button id="btn-toggle-lighting" onclick="toggleDayNight()" title="Switch Realistic Day / Industrial Night Lighting" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 transition flex items-center gap-1.5">
+        <span id="icon-lighting">☀️</span>
+        <span class="hidden md:inline" id="text-lighting">Day</span>
+      </button>
+      <button id="btn-toggle-sim" onclick="toggleSimulation()" title="Start / Pause Process Flow Simulation" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-600/25 border border-emerald-500/50 text-emerald-200 hover:bg-emerald-600/40 transition flex items-center gap-1.5">
+        <span id="icon-sim">⏸</span>
+        <span class="hidden sm:inline" id="text-sim">Flow ON</span>
+      </button>
+      <button id="btn-fullscreen" onclick="toggleFullscreen()" title="Toggle Full-Screen 3D Mode" class="p-1.5 rounded-lg text-xs font-medium bg-slate-800 border border-slate-600 text-slate-200 hover:bg-slate-700 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- LEFT COLLAPSIBLE PANEL: SCADA DASHBOARD, EQUIPMENT SEARCH & STREAMS -->
+  <aside id="left-dashboard" class="fixed top-16 left-3 bottom-16 z-20 w-80 sm:w-[345px] scada-panel rounded-xl flex flex-col overflow-hidden transition-transform duration-300">
+    <!-- Panel Header & Tabs -->
+    <div class="px-3.5 py-2.5 border-b border-slate-700/80 flex items-center justify-between bg-slate-900/70">
+      <div class="flex items-center gap-1.5">
+        <button id="tab-btn-scada" onclick="switchLeftTab('scada')" class="px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-sky-600/35 text-sky-200 border border-sky-500/50 transition">SCADA &amp; Streams</button>
+        <button id="tab-btn-equip" onclick="switchLeftTab('equip')" class="px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition">Units (23)</button>
+      </div>
+      <button onclick="toggleLeftPanel()" class="text-slate-400 hover:text-white text-xs px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700" title="Collapse Panel">◀</button>
+    </div>
+
+    <!-- TAB 1: SCADA TELEMETRY & STREAMS -->
+    <div id="left-tab-scada" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+      <!-- Plant Overview KPIs -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="p-2 rounded-lg bg-slate-900/85 border border-slate-700/70 text-center">
+          <div class="text-[10px] text-slate-400 uppercase">Tagged Units</div>
+          <div class="text-base font-bold font-mono-tech text-white mt-0.5">23 <span class="text-[10px] font-normal text-slate-400">CAD</span></div>
+        </div>
+        <div class="p-2 rounded-lg bg-slate-900/85 border border-slate-700/70 text-center">
+          <div class="text-[10px] text-slate-400 uppercase">Alarms</div>
+          <div class="text-base font-bold font-mono-tech text-emerald-400 mt-0.5">0 <span class="text-[10px] font-normal text-slate-400">ACT</span></div>
+        </div>
+        <div class="p-2 rounded-lg bg-slate-900/85 border border-slate-700/70 text-center">
+          <div class="text-[10px] text-slate-400 uppercase">Pipelines</div>
+          <div class="text-base font-bold font-mono-tech text-sky-400 mt-0.5">11 <span class="text-[10px] font-normal text-slate-400">HDR</span></div>
+        </div>
+      </div>
+
+      <!-- Engineering Data Integrity Notice -->
+      <div class="p-2.5 rounded-lg bg-amber-950/45 border border-amber-500/40 text-[11px] leading-relaxed text-amber-200/90">
+        <div class="font-semibold text-amber-300 flex items-center justify-between mb-0.5">
+          <span>⚠️ Engineering Data Provenance</span>
+          <span class="text-[9px] font-mono-tech px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-500/40">PRELIMINARY</span>
+        </div>
+        Design envelopes are <strong>preliminary PFD indications</strong>. Live fluctuating numbers below are <strong>Simulated Demo Telemetry</strong>—unverified flow rates, duties, and conflicting SAF yield cases are marked <em>NOT SPECIFIED</em>.
+      </div>
+
+      <!-- Key Process Unit Status Cards -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Reactor &amp; Fractionation Telemetry</span>
+          <span class="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">DEMO SIM vs PFD</span>
+        </div>
+
+        <!-- R-101 Card -->
+        <div onclick="selectEquipmentByTag('R-101', true)" class="cursor-pointer p-2.5 rounded-lg bg-slate-900/80 hover:bg-slate-800/90 border border-slate-700/80 hover:border-sky-500/50 transition space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-mono-tech font-bold text-sky-300">R-101 HDO Reactor</span>
+            <span class="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">RUN (DEMO)</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px] pt-1">
+            <div class="bg-slate-950/70 p-1.5 rounded border border-slate-800">
+              <div class="text-[9px] text-slate-400">DEMO SIM (TI / PI)</div>
+              <div class="font-mono-tech font-semibold text-amber-300"><span id="sim-r101-t">332.4</span> °C | <span id="sim-r101-p">81.5</span> bar</div>
+            </div>
+            <div class="bg-slate-950/70 p-1.5 rounded border border-slate-800">
+              <div class="text-[9px] text-slate-400">PRELIMINARY PFD SPEC</div>
+              <div class="font-mono-tech text-slate-300">300–360 °C | 60–100 bar</div>
+            </div>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-400 font-mono-tech">
+            <span>LHSV: 1.0 h⁻¹ (Prelim)</span>
+            <span>Feed Flow: NOT SPECIFIED</span>
+          </div>
+        </div>
+
+        <!-- R-102 Card -->
+        <div onclick="selectEquipmentByTag('R-102', true)" class="cursor-pointer p-2.5 rounded-lg bg-slate-900/80 hover:bg-slate-800/90 border border-slate-700/80 hover:border-sky-500/50 transition space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-mono-tech font-bold text-sky-300">R-102 Hydrocracking / Isom</span>
+            <span class="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">RUN (DEMO)</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px] pt-1">
+            <div class="bg-slate-950/70 p-1.5 rounded border border-slate-800">
+              <div class="text-[9px] text-slate-400">DEMO SIM (TI / PI)</div>
+              <div class="font-mono-tech font-semibold text-amber-300"><span id="sim-r102-t">351.8</span> °C | <span id="sim-r102-p">79.2</span> bar</div>
+            </div>
+            <div class="bg-slate-950/70 p-1.5 rounded border border-slate-800">
+              <div class="text-[9px] text-slate-400">PRELIMINARY PFD SPEC</div>
+              <div class="font-mono-tech text-slate-300">320–380 °C | 60–100 bar</div>
+            </div>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-400 font-mono-tech">
+            <span>LHSV: 1.0 h⁻¹ (Prelim)</span>
+            <span>Interheater E-102: HOT UTIL</span>
+          </div>
+        </div>
+
+        <!-- V-101 & C-201 Summary -->
+        <div class="grid grid-cols-2 gap-2">
+          <div onclick="selectEquipmentByTag('V-101', true)" class="cursor-pointer p-2 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 transition">
+            <div class="font-mono-tech font-bold text-sky-300 text-[11px]">V-101 HP Sep</div>
+            <div class="text-[10px] text-amber-300 font-mono-tech mt-0.5">Sim: <span id="sim-v101-t">48.5</span>°C / <span id="sim-v101-p">78.0</span>bar</div>
+            <div class="text-[9px] text-slate-400 font-mono-tech">PFD: 40–60°C | 60–100bar</div>
+          </div>
+          <div onclick="selectEquipmentByTag('C-201', true)" class="cursor-pointer p-2 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 transition">
+            <div class="font-mono-tech font-bold text-emerald-300 text-[11px]">C-201 Vac Col</div>
+            <div class="text-[10px] text-amber-300 font-mono-tech mt-0.5">Sim Vac: <span id="sim-c201-p">34.2</span> mbar</div>
+            <div class="text-[9px] text-slate-400 font-mono-tech">PFD Vac: 20–50 mbar</div>
+          </div>
+        </div>
+
+        <!-- Rotating Equipment & Loop Status -->
+        <div class="p-2 rounded-lg bg-slate-900/80 border border-slate-700/70 grid grid-cols-2 gap-2 text-[10px] font-mono-tech">
+          <div>
+            <div class="text-slate-400">P-101 / P-201 PUMPS</div>
+            <div class="text-emerald-300 font-semibold">ACTIVE (DEMO SIM)</div>
+          </div>
+          <div>
+            <div class="text-slate-400">K-101 H₂ RECYCLE</div>
+            <div class="text-blue-300 font-semibold">ACTIVE (FLOW: N/S)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Product Storage Levels (Simulated Indicator Only) -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Product Tanks (Demo Level)</span>
+          <span class="text-[9px] font-mono-tech text-slate-400">Yield/Vol: NOT SPECIFIED</span>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-700/70 space-y-2">
+          <div onclick="selectEquipmentByTag('TK-201', true)" class="cursor-pointer">
+            <div class="flex justify-between text-[11px] mb-0.5">
+              <span class="font-mono-tech text-slate-200">TK-201 Naphtha</span>
+              <span class="font-mono-tech text-amber-300">42.5% (Demo Sim)</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-amber-500 rounded-full" style="width: 42.5%"></div>
+            </div>
+          </div>
+          <div onclick="selectEquipmentByTag('TK-202', true)" class="cursor-pointer">
+            <div class="flex justify-between text-[11px] mb-0.5">
+              <span class="font-mono-tech text-emerald-300 font-semibold">TK-202 SAF Product</span>
+              <span class="font-mono-tech text-emerald-300">68.0% (Demo Sim)</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-emerald-500 rounded-full" style="width: 68%"></div>
+            </div>
+          </div>
+          <div onclick="selectEquipmentByTag('TK-203', true)" class="cursor-pointer">
+            <div class="flex justify-between text-[11px] mb-0.5">
+              <span class="font-mono-tech text-slate-200">TK-203 HVO / Diesel</span>
+              <span class="font-mono-tech text-amber-400">54.2% (Demo Sim)</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-amber-700 rounded-full" style="width: 54.2%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 11 Process & Utility Stream Controls -->
+      <div class="space-y-1.5 pb-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Process &amp; Utility Streams</span>
+          <div class="flex gap-1">
+            <button onclick="setAllStreams(true)" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">All ON</button>
+            <button onclick="setAllStreams(false)" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700">All OFF</button>
+          </div>
+        </div>
+        <div id="stream-toggles-list" class="space-y-1 bg-slate-900/80 p-2 rounded-lg border border-slate-700/70">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: EQUIPMENT SEARCH & ZONE DIRECTORY -->
+    <div id="left-tab-equip" class="hidden flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
+      <div class="space-y-2">
+        <input id="equip-search-input" type="text" oninput="filterEquipmentDirectory()" placeholder="Search tag, name, or service (e.g. R-101, SAF)..." class="w-full bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-400" />
+        <div class="grid grid-cols-4 gap-1 text-[10px] font-mono-tech">
+          <button onclick="setZoneFilter(0)" id="zf-0" class="py-1 rounded bg-sky-600/35 text-sky-200 border border-sky-500/50 font-semibold">ALL</button>
+          <button onclick="setZoneFilter(1)" id="zf-1" class="py-1 rounded bg-slate-800 text-amber-300 border border-slate-700">ZONE 1</button>
+          <button onclick="setZoneFilter(2)" id="zf-2" class="py-1 rounded bg-slate-800 text-blue-300 border border-slate-700">ZONE 2</button>
+          <button onclick="setZoneFilter(3)" id="zf-3" class="py-1 rounded bg-slate-800 text-emerald-300 border border-slate-700">ZONE 3</button>
+        </div>
+      </div>
+      <div id="equip-directory-list" class="space-y-1.5 pb-2">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </aside>
+
+  <!-- Re-open Left Panel Button -->
+  <button id="btn-open-left" onclick="toggleLeftPanel()" class="hidden fixed top-16 left-3 z-20 scada-panel px-3 py-2 rounded-lg text-xs font-semibold text-sky-300 hover:text-white border border-sky-500/40">
+    ▶ SCADA Panel
+  </button>
+
+  <!-- RIGHT SLIDE-OUT PANEL: INTERACTIVE EQUIPMENT INSPECTOR -->
+  <aside id="right-inspector" class="fixed top-16 right-3 bottom-16 z-20 w-80 sm:w-[375px] scada-panel rounded-xl flex flex-col overflow-hidden translate-x-[115%] transition-transform duration-300">
+    <!-- Header -->
+    <div class="px-4 py-3 border-b border-slate-700/80 flex items-center justify-between bg-slate-900/85">
+      <div>
+        <div class="flex items-center gap-2">
+          <span id="insp-tag" class="font-mono-tech text-sm font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/45">R-101</span>
+          <span id="insp-zone" class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Zone 2</span>
+        </div>
+        <h3 id="insp-name" class="text-sm font-bold text-white mt-1">High-Pressure HDO Reactor</h3>
+      </div>
+      <button onclick="closeInspector()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700" title="Close Inspector">✕</button>
+    </div>
+
+    <!-- Inspector Body -->
+    <div class="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs">
+      <!-- Interactive 3D Actions: Zoom, Cutaway Internals, Isolate Unit -->
+      <div class="grid grid-cols-3 gap-1.5">
+        <button onclick="focusSelectedEquipment()" class="py-1.5 px-2 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 border border-sky-500/50 text-sky-200 font-medium transition text-[11px] flex items-center justify-center gap-1">
+          <span>🎯 Zoom</span>
+        </button>
+        <button id="btn-insp-cutaway" onclick="toggleSelectedCutaway()" class="py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-medium transition text-[11px] flex items-center justify-center gap-1">
+          <span>🔬 Cutaway</span>
+        </button>
+        <button id="btn-insp-isolate" onclick="toggleIsolateEquipment()" class="py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-medium transition text-[11px] flex items-center justify-center gap-1">
+          <span>🧊 Isolate</span>
+        </button>
+      </div>
+
+      <!-- Process Purpose -->
+      <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700/70">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Process Purpose &amp; Function</div>
+        <div id="insp-function" class="text-slate-100 mt-1 leading-relaxed"></div>
+      </div>
+
+      <!-- Inlet & Outlet Streams -->
+      <div class="grid grid-cols-1 gap-2">
+        <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700/70">
+          <div class="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">Inlet Stream(s)</div>
+          <div id="insp-inlet" class="text-slate-200 mt-0.5 font-mono-tech text-[11px]"></div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700/70">
+          <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold">Outlet Stream(s)</div>
+          <div id="insp-outlet" class="text-slate-200 mt-0.5 font-mono-tech text-[11px]"></div>
+        </div>
+      </div>
+
+      <!-- Operating Conditions Grid -->
+      <div class="grid grid-cols-2 gap-2">
+        <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700/70">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Operating Temp</div>
+          <div id="insp-temp" class="font-mono-tech text-amber-300 font-semibold mt-1 text-[11px]"></div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700/70">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Operating Pressure</div>
+          <div id="insp-press" class="font-mono-tech text-sky-300 font-semibold mt-1 text-[11px]"></div>
+        </div>
+      </div>
+
+      <!-- Connected Upstream / Downstream Equipment Chips -->
+      <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700/70">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">Connected Process Equipment (Click to Navigate)</div>
+        <div id="insp-connected" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Flow Information & Engineering Parameters -->
+      <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700/70 space-y-2">
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Flow Rate &amp; Capacity Status</div>
+          <div id="insp-flow" class="font-mono-tech text-slate-200 mt-0.5 text-[11px]"></div>
+        </div>
+        <div class="border-t border-slate-800 pt-2">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Engineering Parameters</div>
+          <div id="insp-params" class="text-slate-200 mt-0.5 text-[11px] leading-relaxed"></div>
+        </div>
+      </div>
+
+      <!-- Mechanical & CAD Vessel Description -->
+      <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700/70">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">CAD Vessel &amp; Internals Description</div>
+        <div id="insp-desc" class="text-slate-300 mt-1 leading-relaxed text-[11px]"></div>
+      </div>
+
+      <!-- Engineering Notes & PFD Caveats -->
+      <div class="p-2.5 rounded-lg bg-amber-950/40 border border-amber-500/40">
+        <div class="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">PFD &amp; Technical Report Notes</div>
+        <div id="insp-notes" class="text-amber-100/90 mt-1 leading-relaxed text-[11px]"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ISOLATION MODE BANNER -->
+  <div id="isolate-hud" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-20 scada-panel px-4 py-2 rounded-xl border border-sky-400/60 flex items-center gap-3">
+    <span class="text-xs font-mono-tech text-sky-300 font-semibold">🧊 ISOLATED INSPECTION: <strong id="isolate-tag-label" class="text-white">R-101</strong></span>
+    <button onclick="exitIsolationMode()" class="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold transition">Return to Full Plant</button>
+  </div>
+
+  <!-- FLY-THROUGH CINEMATIC HUD BANNER -->
+  <div id="flythrough-hud" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-20 scada-panel px-5 py-2.5 rounded-xl border border-emerald-400/55 text-center max-w-lg">
+    <div class="text-[10px] font-mono-tech uppercase tracking-widest text-emerald-400">Cinematic Process Sequence Tour</div>
+    <div id="flythrough-title" class="text-sm font-bold text-white mt-0.5">Zone 1 – Feed Preparation</div>
+    <div id="flythrough-sub" class="text-[11px] text-slate-300">TK-101 → P-101 → F-101 → T-101 → D-101 → TK-102</div>
+  </div>
+
+  <!-- BOTTOM CAMERA & PROCESS ZONE NAVIGATION BAR -->
+  <nav class="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-20 scada-panel rounded-xl px-2.5 py-1.5 flex flex-wrap items-center justify-center gap-1 sm:gap-1.5 max-w-[97vw]">
+    <button onclick="setCameraPreset('drone')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-sky-600/30 border border-sky-500/50 text-sky-200 hover:bg-sky-600/50 transition">Aerial Drone</button>
+    <button onclick="setCameraPreset('zone1')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/90 border border-amber-500/40 text-amber-200 hover:bg-amber-600/30 transition">Zone 1: Feed Prep</button>
+    <button onclick="setCameraPreset('zone2')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/90 border border-blue-500/40 text-blue-200 hover:bg-blue-600/30 transition">Zone 2: Hydroprocessing</button>
+    <button onclick="setCameraPreset('zone3')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/90 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-600/30 transition">Zone 3: Fractionation</button>
+
+    <span class="hidden md:inline text-slate-600 mx-0.5">|</span>
+
+    <button onclick="setCameraPreset('iso')" class="hidden sm:inline-block px-2 py-1 rounded-lg text-[11px] bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Isometric</button>
+    <button onclick="setCameraPreset('top')" class="hidden sm:inline-block px-2 py-1 rounded-lg text-[11px] bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Top</button>
+    <button onclick="setCameraPreset('front')" class="hidden lg:inline-block px-2 py-1 rounded-lg text-[11px] bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Front</button>
+    <button onclick="setCameraPreset('side')" class="hidden lg:inline-block px-2 py-1 rounded-lg text-[11px] bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Side</button>
+    <button onclick="setCameraPreset('closeup')" class="hidden md:inline-block px-2 py-1 rounded-lg text-[11px] bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Close-Up</button>
+    <button onclick="setCameraPreset('reset')" class="px-2 py-1 rounded-lg text-[11px] bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Reset</button>
+
+    <span class="text-slate-600 mx-0.5">|</span>
+
+    <button id="btn-flythrough" onclick="toggleFlyThrough()" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow transition flex items-center gap-1.5">
+      <span>🎥</span>
+      <span id="text-flythrough">Fly-Through</span>
+    </button>
+  </nav>
+
+  <script>
+    /**
+     * ============================================================================
+     * CARBONONE ULTRA-REALISTIC 3D HEFA REFINERY DIGITAL TWIN
+     * Procedural PBR Textures, PMREM HDRI Environment, Lathe CAD Vessels,
+     * Interactive Internals Cutaway, Corrected E-102 Interheater & SCADA Suite
+     * ============================================================================
+     */
+
+    // ----------------------------------------------------------------------------
+    // 1. VERIFIED PRELIMINARY PFD EQUIPMENT DATABASE (ALL 23 UNITS)
+    // ----------------------------------------------------------------------------
+    const EQUIPMENT_DATA = {
+      // ================= ZONE 1: FEED PREPARATION =================
+      'TK-101': {
+        tag: 'TK-101',
+        name: 'Crude Bacterial Lipid Storage Tank',
+        zone: 'Zone 1 – Feed Preparation',
+        zoneNum: 1,
+        pos: [-36, 0, -14],
+        labelOffset: [0, 9.2, 0],
+        connected: ['P-101'],
+        hasCutaway: false,
+        func: 'Bulk receipt, thermal conditioning, and buffer storage of raw bacterial lipid feedstock prior to pretreatment.',
+        inlet: 'Raw Bacterial Lipid Feedstock (Battery Limit Receipt)',
+        outlet: 'Crude Lipid Feed to P-101 Suction Header',
+        temp: '30–50 °C (PRELIMINARY PFD)',
+        press: 'Atmospheric (PRELIMINARY PFD)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Maintained at 30–50 °C via internal heating coil to prevent lipid solidification and maintain pumpable viscosity.',
+        desc: 'Vertical carbon-steel atmospheric storage tank with welded plate strakes, conical roof, structural wind girder, spiral/caged access staircase, top OSHA handrail, radar level transmitter, and concrete ring-wall foundation with anchor bolts.',
+        notes: 'Preliminary PFD operating temperature indication (30–50 °C). Tank capacity and volumetric throughput are NOT SPECIFIED in the preliminary design.'
+      },
+      'P-101': {
+        tag: 'P-101',
+        name: 'Industrial Feed Transfer Pump',
+        zone: 'Zone 1 – Feed Preparation',
+        zoneNum: 1,
+        pos: [-28.5, 0, -14],
+        labelOffset: [0, 2.5, 0],
+        connected: ['TK-101', 'F-101'],
+        hasCutaway: false,
+        func: 'Transfers warm crude bacterial lipid from TK-101 through particulate filtration (F-101) into degumming vessel T-101.',
+        inlet: 'Crude Bacterial Lipid from TK-101',
+        outlet: 'Pressurized Crude Lipid to F-101',
+        temp: '30–50 °C (PRELIMINARY PFD)',
+        press: 'NOT SPECIFIED – Preliminary Design',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Skid-mounted centrifugal/positive-displacement transfer pump with mechanical seal and TEFC electric motor.',
+        desc: 'Industrial pump skid on grouted concrete pedestal featuring bolted steel baseplate, finned TEFC motor, yellow OSHA coupling guard, cast stainless volute casing, bolted suction/discharge flanges, and local pressure gauge (PI).',
+        notes: 'Discharge pressure, differential head, and rated volumetric flow rate are NOT SPECIFIED – preliminary design.'
+      },
+      'F-101': {
+        tag: 'F-101',
+        name: 'Industrial Cartridge / Particulate Filter Housing',
+        zone: 'Zone 1 – Feed Preparation',
+        zoneNum: 1,
+        pos: [-23.5, 0, -14],
+        labelOffset: [0, 4.3, 0],
+        connected: ['P-101', 'T-101'],
+        hasCutaway: true,
+        func: 'Removes suspended cellular debris, solids, and particulate impurities from crude bacterial lipid before chemical degumming.',
+        inlet: 'Crude Bacterial Lipid from P-101',
+        outlet: 'Filtered Lipid to T-101',
+        temp: '30–50 °C (PRELIMINARY PFD)',
+        press: 'NOT SPECIFIED – Preliminary Design',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Equipped with differential pressure indicator (PDI) across internal filter elements, top vent valve, and bottom drain.',
+        desc: 'Vertical stainless-steel pressure filter vessel with Lathe-formed torispherical dished cover, heavy bolted body flange, structural support legs, and internal perforated filter cartridge basket (visible in Cutaway mode).',
+        notes: 'Micron filtration rating and differential pressure trip set points are NOT SPECIFIED – preliminary design.'
+      },
+      'T-101': {
+        tag: 'T-101',
+        name: 'Degumming and Neutralization Vessel',
+        zone: 'Zone 1 – Feed Preparation',
+        zoneNum: 1,
+        pos: [-17.5, 0, -14],
+        labelOffset: [0, 7.6, 0],
+        connected: ['F-101', 'D-101'],
+        hasCutaway: true,
+        func: 'Removes phospholipids (gums), free fatty acids (FFAs), and trace metals via acid/alkali treatment and water washing to prevent downstream catalyst poisoning.',
+        inlet: 'Filtered Bacterial Lipid (F-101) + Acid/Alkali/Wash Reagents',
+        outlet: 'Degummed/Neutralized Lipid to D-101; Aqueous Gums/Wastewater to Wastewater Header',
+        temp: 'NOT SPECIFIED – Preliminary Design',
+        press: 'NOT SPECIFIED – Preliminary Design',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Top-mounted mechanical agitator with pitched-blade turbine impellers; bottom aqueous phase drain routed to wastewater treatment.',
+        desc: 'Vertical stainless-steel jacketed agitated reactor with torispherical dished heads, top gearbox-motor drive, structural access platform, and internal agitator shaft/impellers (visible in Cutaway mode).',
+        notes: 'Critical feed conditioning step protecting R-101 and R-102 catalysts. Reagent dosing rates and residence time are NOT SPECIFIED – preliminary design.'
+      },
+      'D-101': {
+        tag: 'D-101',
+        name: 'Vacuum Dryer',
+        zone: 'Zone 1 – Feed Preparation',
+        zoneNum: 1,
+        pos: [-17.5, 0, -5.5],
+        labelOffset: [0, 6.5, 0],
+        connected: ['T-101', 'TK-102'],
+        hasCutaway: true,
+        func: 'Removes residual moisture from washed bacterial lipid under vacuum and elevated temperature to meet hydroprocessing dryness specifications.',
+        inlet: 'Washed Bacterial Lipid from T-101 + Heating Utility (Red/Orange)',
+        outlet: 'Dried Conditioned Lipid to TK-102; Overhead Moisture Vapor to Vacuum System',
+        temp: '90–110 °C (PRELIMINARY PFD)',
+        press: 'Vacuum – exact mbar NOT SPECIFIED (Preliminary Design)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Operating temperature 90–110 °C; achieves downstream moisture target of < 0.1 wt% in TK-102.',
+        desc: 'Vertical stainless-steel vacuum flash drying vessel with dished heads, internal heating coil fed by red/orange heating utility loop (visible in Cutaway mode), overhead vacuum vapor connection, and temperature/pressure transmitters.',
+        notes: 'Preliminary PFD operating temperature indication: 90–110 °C. Exact vacuum level and condenser duty are NOT SPECIFIED – preliminary design.'
+      },
+      'TK-102': {
+        tag: 'TK-102',
+        name: 'Conditioned Lipid Storage Tank',
+        zone: 'Zone 1 – Feed Preparation',
+        zoneNum: 1,
+        pos: [-26.5, 0, -4.5],
+        labelOffset: [0, 8.5, 0],
+        connected: ['D-101', 'M-101'],
+        hasCutaway: false,
+        func: 'Stores pretreated, degummed, and vacuum-dried bacterial lipid ready for high-pressure HEFA hydroprocessing.',
+        inlet: 'Conditioned Dry Lipid from D-101',
+        outlet: 'Conditioned Lipid Feed to M-101 / Zone 2 Hydroprocessing',
+        temp: 'NOT SPECIFIED – Preliminary Design',
+        press: 'Atmospheric / Inert Blanketed (PRELIMINARY PFD)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Water content target: below 0.1 wt% (PRELIMINARY PFD specification).',
+        desc: 'Vertical stainless-steel storage vessel with conical roof, caged access ladder, top platform handrail, quality sampling nozzle, level transmitter, and concrete ring foundation.',
+        notes: 'Water content target < 0.1 wt% is a preliminary PFD quality specification to prevent water-induced catalyst deactivation in R-101.'
+      },
+
+      // ================= ZONE 2: HEFA HYDROPROCESSING =================
+      'K-101': {
+        tag: 'K-101',
+        name: 'Hydrogen Compressor Package',
+        zone: 'Zone 2 – HEFA Hydroprocessing',
+        zoneNum: 2,
+        pos: [-6.5, 0, -16.5],
+        labelOffset: [0, 4.8, 0],
+        connected: ['V-101', 'M-101'],
+        hasCutaway: false,
+        func: 'Compresses fresh make-up hydrogen and recycled hydrogen gas from V-101 up to reactor loop operating pressure (60–100 bar).',
+        inlet: 'Hydrogen Make-Up Header + Hydrogen Recycle Stream from V-101',
+        outlet: 'High-Pressure Hydrogen Stream to M-101 (60–100 bar preliminary)',
+        temp: 'NOT SPECIFIED – Preliminary Design',
+        press: '60–100 bar discharge (PRELIMINARY PFD reactor loop range)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Handles combined fresh H₂ make-up and V-101 overhead recycle gas; fitted with pulsation dampeners and pressure transmitters.',
+        desc: 'Heavy-duty skid-mounted multi-stage reciprocating hydrogen compressor package on concrete inertia block with main drive motor, crankcase, twin compression cylinders, and overhead suction/discharge pulsation bottles.',
+        notes: 'Discharge pressure aligned with R-101/R-102 preliminary operating pressure of 60–100 bar. Motor power and H₂-to-oil ratio are NOT SPECIFIED – preliminary design.'
+      },
+      'M-101': {
+        tag: 'M-101',
+        name: 'Hydrogen and Lipid Mixing System',
+        zone: 'Zone 2 – HEFA Hydroprocessing',
+        zoneNum: 2,
+        pos: [-4.5, 0, -8.5],
+        labelOffset: [0, 3.4, 0],
+        connected: ['TK-102', 'K-101', 'E-101'],
+        hasCutaway: true,
+        func: 'Intimately mixes conditioned bacterial lipid from TK-102 with high-pressure hydrogen from K-101 prior to feed preheating.',
+        inlet: 'Conditioned Lipid (TK-102) + High-Pressure Hydrogen (K-101)',
+        outlet: 'Two-Phase Hydrogen/Lipid Feed Mixture to E-101',
+        temp: 'NOT SPECIFIED – Preliminary Design',
+        press: '60–100 bar (PRELIMINARY PFD loop pressure)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'High-pressure inline static mixer and gas sparger assembly ensuring uniform H₂ dissolution.',
+        desc: 'High-pressure stainless-steel inline static mixer skid with heavy-wall ANSI bolted flanges, helical mixing elements (visible in Cutaway mode), check valves, and pressure/temperature transmitters.',
+        notes: 'Prevents localized hydrogen starvation and coking in E-101 and R-101.'
+      },
+      'E-101': {
+        tag: 'E-101',
+        name: 'Shell-and-Tube Feed Preheater',
+        zone: 'Zone 2 – HEFA Hydroprocessing',
+        zoneNum: 2,
+        pos: [1.5, 0, -8.5],
+        labelOffset: [0, 3.8, 0],
+        connected: ['M-101', 'R-101'],
+        hasCutaway: true,
+        func: 'Heats the combined hydrogen and conditioned lipid feed stream up to R-101 HDO reactor inlet temperature.',
+        inlet: 'Hydrogen + Lipid Mixture from M-101; Heating Utility (Red/Orange)',
+        outlet: 'Preheated Reactor Feed to R-101 (approaching 300–360 °C)',
+        temp: 'Outlet ~300–360 °C (PRELIMINARY PFD R-101 range)',
+        press: '60–100 bar (PRELIMINARY PFD)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'High-pressure shell-and-tube exchanger utilizing heating utility medium (red/orange circuit).',
+        desc: 'Horizontal TEMA shell-and-tube heat exchanger on concrete saddles with bolted channel bonnets, heavy tubesheet flanges, and internal U-tube/straight tube bundle with segmental baffles (visible in Cutaway mode).',
+        notes: 'Heat duty and exchanger surface area are NOT SPECIFIED – preliminary design.'
+      },
+      'R-101': {
+        tag: 'R-101',
+        name: 'High-Pressure HDO (Hydrodeoxygenation) Reactor',
+        zone: 'Zone 2 – HEFA Hydroprocessing',
+        zoneNum: 2,
+        pos: [8.0, 0, -11.5],
+        labelOffset: [0, 12.6, 0],
+        connected: ['E-101', 'E-102'],
+        hasCutaway: true,
+        func: 'Catalytically removes oxygen from bacterial lipids via hydrodeoxygenation, decarboxylation, and decarbonylation to produce straight-chain n-paraffins, water, CO₂, and CO.',
+        inlet: 'Preheated Lipid + Hydrogen Feed from E-101',
+        outlet: 'HDO Reactor Effluent (n-Paraffins, H₂O, CO/CO₂, Excess H₂) to E-102',
+        temp: '300–360 °C (PRELIMINARY PFD)',
+        press: '60–100 bar (PRELIMINARY PFD)',
+        flow: 'LHSV: 1.0 h⁻¹ (Volumetric flow: NOT SPECIFIED – Preliminary Design)',
+        params: 'Preliminary PFD conditions: T = 300–360 °C, P = 60–100 bar, LHSV = 1.0 h⁻¹. Exothermic HDO reaction.',
+        desc: 'Thick-walled insulated vertical high-pressure catalytic reactor with Lathe-formed hemispherical dished heads, top feed distributor tray, multi-bed catalyst zones, quench zone, central thermowell tree (visible in Cutaway mode), PSV, and multi-tier access platforms.',
+        notes: 'Preliminary PFD indications (300–360 °C, 60–100 bar, LHSV 1.0 h⁻¹), not validated plant operating set points. Catalyst dimensions/quantities are NOT SPECIFIED.'
+      },
+      'E-102': {
+        tag: 'E-102',
+        name: 'Interstage Heat Exchanger (Interheater)',
+        zone: 'Zone 2 – HEFA Hydroprocessing',
+        zoneNum: 2,
+        pos: [13.5, 0, -8.5],
+        labelOffset: [0, 3.8, 0],
+        connected: ['R-101', 'R-102'],
+        hasCutaway: true,
+        func: 'Conditions/heats the interstage effluent from R-101 (300–360 °C) up to the required R-102 hydrocracking/isomerization inlet temperature (320–380 °C) per PFD interheater arrangement.',
+        inlet: 'R-101 HDO Effluent + Heating Utility Supply (Red/Orange)',
+        outlet: 'Conditioned Interstage Stream to R-102 (320–380 °C range)',
+        temp: '300–380 °C transition range (PRELIMINARY PFD)',
+        press: '60–100 bar (PRELIMINARY PFD)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Corrected PFD arrangement: serviced by Heating Utility header (red/orange) to bridge R-101 (300–360 °C) to R-102 (320–380 °C).',
+        desc: 'Horizontal high-pressure shell-and-tube interstage exchanger on concrete saddles with bolted flanges, internal tube bundle & baffles (Cutaway mode), and red/orange heating utility connections.',
+        notes: 'Corrected per PFD interheater arrangement. Exact thermal duty and surface area are NOT SPECIFIED – preliminary design.'
+      },
+      'R-102': {
+        tag: 'R-102',
+        name: 'Hydrocracking / Isomerization Reactor',
+        zone: 'Zone 2 – HEFA Hydroprocessing',
+        zoneNum: 2,
+        pos: [19.0, 0, -11.5],
+        labelOffset: [0, 12.6, 0],
+        connected: ['E-102', 'E-103'],
+        hasCutaway: true,
+        func: 'Selectively isomerizes n-paraffins into branched iso-paraffins and hydrocracks heavier chains to meet stringent SAF cold-flow (freeze point) and distillation specifications.',
+        inlet: 'Conditioned HDO Effluent from E-102',
+        outlet: 'Isomerized/Hydrocracked Reactor Effluent to E-103',
+        temp: '320–380 °C (PRELIMINARY PFD)',
+        press: '60–100 bar (PRELIMINARY PFD)',
+        flow: 'LHSV: 1.0 h⁻¹ (Volumetric flow: NOT SPECIFIED – Preliminary Design)',
+        params: 'Preliminary PFD conditions: T = 320–380 °C, P = 60–100 bar, LHSV = 1.0 h⁻¹. Critical for SAF freeze point compliance.',
+        desc: 'Thick-walled insulated vertical high-pressure fixed-bed catalytic reactor with hemispherical dished heads, multi-bed catalyst internals, distributor trays, thermowell tree (Cutaway mode), PSV, and multi-tier steel platforms.',
+        notes: 'Preliminary PFD indications (320–380 °C, 60–100 bar, LHSV 1.0 h⁻¹). Conflicting SAF yield cases in the technical report are not merged; catalyst quantities are NOT SPECIFIED.'
+      },
+      'E-103': {
+        tag: 'E-103',
+        name: 'Effluent Cooler',
+        zone: 'Zone 2 – HEFA Hydroprocessing',
+        zoneNum: 2,
+        pos: [19.0, 0, -3.0],
+        labelOffset: [0, 3.8, 0],
+        connected: ['R-102', 'V-101'],
+        hasCutaway: true,
+        func: 'Cools R-102 reactor effluent from 320–380 °C down to 40–60 °C for high-pressure gas-liquid and water phase separation.',
+        inlet: 'Hot Reactor Effluent from R-102 (320–380 °C) + Cooling Utility (Cyan)',
+        outlet: 'Cooled Multi-Phase Effluent to V-101 (40–60 °C)',
+        temp: 'Outlet: 40–60 °C (PRELIMINARY PFD V-101 inlet)',
+        press: '60–100 bar (PRELIMINARY PFD)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Cooled via closed-loop cooling water utility (cyan header) prior to V-101 phase separation.',
+        desc: 'Horizontal shell-and-tube effluent cooler mounted on concrete pedestals with cyan cooling water supply/return headers, bolted flanges, and internal tube bundle (Cutaway mode).',
+        notes: 'Cooling duty and cooling water flow rate are NOT SPECIFIED – preliminary design.'
+      },
+      'V-101': {
+        tag: 'V-101',
+        name: 'High-Pressure Gas-Liquid Separator',
+        zone: 'Zone 2 – HEFA Hydroprocessing',
+        zoneNum: 2,
+        pos: [11.5, 0, -1.5],
+        labelOffset: [0, 7.8, 0],
+        connected: ['E-103', 'K-101', 'V-102'],
+        hasCutaway: true,
+        func: 'Separates unreacted hydrogen-rich recycle gas from liquid hydrocarbons and condensed reaction water at high pressure.',
+        inlet: 'Cooled Reactor Effluent from E-103',
+        outlet: 'Overhead H₂ Recycle Gas to K-101 & Purge Gas Header; Liquid Phase to V-102',
+        temp: '40–60 °C (PRELIMINARY PFD)',
+        press: '60–100 bar (PRELIMINARY PFD)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Preliminary PFD conditions: T = 40–60 °C, P = 60–100 bar. Equipped with overhead wire-mesh demister pad and purge gas bleed.',
+        desc: 'Vertical thick-walled high-pressure separator drum on structural steel skirt with dished heads, internal demister pad & liquid level interface (Cutaway mode), overhead blue H₂ recycle header, and purge gas line.',
+        notes: 'Preliminary PFD indications (40–60 °C, 60–100 bar). Recycle/purge split ratio is NOT SPECIFIED – preliminary design.'
+      },
+      'V-102': {
+        tag: 'V-102',
+        name: 'Water Separator',
+        zone: 'Zone 2 – HEFA Hydroprocessing',
+        zoneNum: 2,
+        pos: [4.5, 0, -1.5],
+        labelOffset: [0, 4.7, 0],
+        connected: ['V-101', 'C-201'],
+        hasCutaway: true,
+        func: 'Separates condensed HDO reaction water (aqueous phase) from liquid paraffinic hydrocarbons prior to vacuum fractionation.',
+        inlet: 'Liquid Hydrocarbon + Water Stream from V-101',
+        outlet: 'Dewatered Hydrocarbon Feed to C-201; Sour/Aqueous Wastewater to Wastewater Basin',
+        temp: '40–60 °C (PRELIMINARY PFD)',
+        press: 'Letdown from V-101 – exact pressure NOT SPECIFIED (Preliminary Design)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Bottom coalescing boot directs aqueous wastewater (purple pipeline) to wastewater treatment.',
+        desc: 'Horizontal stainless-steel liquid-liquid coalescer separator on concrete saddles with lower water collection boot, internal coalescer baffle & interface (Cutaway mode), and purple wastewater drain.',
+        notes: 'Prevents free water carryover into vacuum fractionation column C-201.'
+      },
+
+      // ================= ZONE 3: SEPARATION AND FRACTIONATION =================
+      'C-201': {
+        tag: 'C-201',
+        name: 'Vacuum Fractionation Column',
+        zone: 'Zone 3 – Separation and Fractionation',
+        zoneNum: 3,
+        pos: [27.5, 0, -8.5],
+        labelOffset: [0, 16.0, 0],
+        connected: ['V-102', 'E-201', 'P-201', 'E-202', 'TK-202'],
+        hasCutaway: true,
+        func: 'Distills dewatered hydroprocessed hydrocarbons under deep vacuum into light Naphtha overhead, Sustainable Aviation Fuel (SAF) middle side-draw, and HVO/Renewable Diesel bottom cut.',
+        inlet: 'Dewatered Hydrocarbon Feed (V-102), Reflux Return (P-201), Reboiler Vapor (E-202)',
+        outlet: 'Overhead Vapor to E-201; SAF Side-Draw to TK-202; Bottoms to E-202 & TK-203',
+        temp: 'NOT SPECIFIED – Preliminary Design',
+        press: '20–50 mbar vacuum (PRELIMINARY PFD)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Preliminary PFD vacuum pressure: 20–50 mbar. Vacuum operation lowers boiling temperatures to prevent thermal cracking of SAF/HVO.',
+        desc: 'Full-height multi-diameter stainless-steel vacuum distillation tower with internal sieve/valve trays, downcomers, liquid/vapor traffic visualization (Cutaway mode), multi-tier structural steel platforms, caged ladders, overhead vapor duct, SAF side-draw nozzle, and bottom reboiler loop.',
+        notes: 'Preliminary PFD vacuum pressure: 20–50 mbar. Tray count, reflux ratio, and conflicting SAF yield cases in the technical report are not merged (NOT SPECIFIED – preliminary design).'
+      },
+      'E-201': {
+        tag: 'E-201',
+        name: 'Overhead Condenser',
+        zone: 'Zone 3 – Separation and Fractionation',
+        zoneNum: 3,
+        pos: [33.5, 0, -13.0],
+        labelOffset: [0, 7.4, 0],
+        connected: ['C-201', 'V-201'],
+        hasCutaway: true,
+        func: 'Condenses overhead light hydrocarbon (naphtha) vapors from C-201 using cooling water utility.',
+        inlet: 'C-201 Overhead Vapor + Cooling Utility Supply (Cyan)',
+        outlet: 'Condensed Overhead Liquid & Non-Condensables to V-201',
+        temp: 'NOT SPECIFIED – Preliminary Design',
+        press: '20–50 mbar vacuum (PRELIMINARY PFD)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Elevated structure-mounted shell-and-tube vacuum condenser serviced by cyan cooling water loop.',
+        desc: 'Elevated horizontal shell-and-tube condenser supported on structural steel frame beside C-201 with large vapor inlet nozzle, internal cooling tube bundle (Cutaway mode), and cyan cooling headers.',
+        notes: 'Condenser heat duty and cooling water flow rate are NOT SPECIFIED – preliminary design.'
+      },
+      'V-201': {
+        tag: 'V-201',
+        name: 'Reflux Drum',
+        zone: 'Zone 3 – Separation and Fractionation',
+        zoneNum: 3,
+        pos: [33.5, 0, -6.5],
+        labelOffset: [0, 4.7, 0],
+        connected: ['E-201', 'P-201'],
+        hasCutaway: true,
+        func: 'Accumulates condensed overhead naphtha liquid and routes non-condensable off-gases to the vacuum/purge gas header.',
+        inlet: 'Two-Phase Condensate from E-201',
+        outlet: 'Liquid Naphtha to P-201; Off-Gas/Purge to Vacuum & Purge Gas Header',
+        temp: 'NOT SPECIFIED – Preliminary Design',
+        press: '20–50 mbar vacuum (PRELIMINARY PFD)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Maintains net positive suction head (NPSH) for reflux pump P-201 and interfaces with vacuum system.',
+        desc: 'Horizontal stainless-steel accumulator drum with lower boot, concrete saddle supports, internal liquid holdup & demister (Cutaway mode), overhead purge gas line, and bottom pump suction.',
+        notes: 'Vessel holdup volume and off-gas rate are NOT SPECIFIED – preliminary design.'
+      },
+      'P-201': {
+        tag: 'P-201',
+        name: 'Reflux Pump',
+        zone: 'Zone 3 – Separation and Fractionation',
+        zoneNum: 3,
+        pos: [33.5, 0, -1.5],
+        labelOffset: [0, 2.5, 0],
+        connected: ['V-201', 'C-201', 'TK-201'],
+        hasCutaway: false,
+        func: 'Pumps condensed naphtha from V-201, splitting flow between column top reflux (C-201) and net Naphtha product transfer (TK-201).',
+        inlet: 'Liquid Naphtha from V-201',
+        outlet: 'Reflux Return to C-201 Top; Net Naphtha Product to TK-201',
+        temp: 'NOT SPECIFIED – Preliminary Design',
+        press: 'NOT SPECIFIED – Preliminary Design',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Low-NPSH vacuum service centrifugal pump skid with split discharge control valves.',
+        desc: 'Skid-mounted centrifugal pump and TEFC motor on concrete pedestal with yellow coupling guard and split discharge manifold routing back to C-201 and forward to TK-201.',
+        notes: 'Reflux ratio and pump differential head are NOT SPECIFIED – preliminary design.'
+      },
+      'E-202': {
+        tag: 'E-202',
+        name: 'Column Reboiler',
+        zone: 'Zone 3 – Separation and Fractionation',
+        zoneNum: 3,
+        pos: [27.5, 0, -2.0],
+        labelOffset: [0, 3.8, 0],
+        connected: ['C-201', 'TK-203'],
+        hasCutaway: true,
+        func: 'Supplies thermal boil-up energy to the bottom of vacuum fractionation column C-201 using heating utility medium.',
+        inlet: 'C-201 Bottom Liquid + Heating Utility Supply (Red/Orange)',
+        outlet: 'Two-Phase Vapor/Liquid Return to C-201; Net HVO Bottoms to TK-203',
+        temp: 'NOT SPECIFIED – Preliminary Design',
+        press: '20–50 mbar vacuum process side (PRELIMINARY PFD)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Heated by closed-loop heating utility system (red/orange piping).',
+        desc: 'Horizontal kettle/thermosiphon shell-and-tube reboiler on concrete saddles adjacent to C-201 base with red/orange heating utility manifolds and internal heating tube bundle (Cutaway mode).',
+        notes: 'Reboiler thermal duty and heating medium temperature are NOT SPECIFIED – preliminary design.'
+      },
+      'TK-201': {
+        tag: 'TK-201',
+        name: 'Naphtha Product Storage Tank',
+        zone: 'Zone 3 – Separation and Fractionation',
+        zoneNum: 3,
+        pos: [41.5, 0, -14.5],
+        labelOffset: [0, 7.8, 0],
+        connected: ['P-201'],
+        hasCutaway: false,
+        func: 'Stores light renewable naphtha co-product recovered from the overhead of vacuum column C-201.',
+        inlet: 'Net Overhead Naphtha from P-201',
+        outlet: 'Renewable Naphtha Product Export',
+        temp: 'Ambient / NOT SPECIFIED – Preliminary Design',
+        press: 'Atmospheric (PRELIMINARY PFD)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Equipped with conservation vent, level transmitter, and secondary containment bund wall.',
+        desc: 'Vertical carbon-steel cone-roof product storage tank inside concrete secondary containment dike with caged ladder, top OSHA handrail, and radar level gauge.',
+        notes: 'Tank capacity and naphtha yield fraction are NOT SPECIFIED – preliminary design (conflicting report yield cases not combined).'
+      },
+      'TK-202': {
+        tag: 'TK-202',
+        name: 'SAF (Sustainable Aviation Fuel) Storage Tank',
+        zone: 'Zone 3 – Separation and Fractionation',
+        zoneNum: 3,
+        pos: [41.5, 0, -6.0],
+        labelOffset: [0, 8.8, 0],
+        connected: ['C-201'],
+        hasCutaway: false,
+        func: 'Dedicated product storage and certification tank for synthesized paraffinic kerosene Sustainable Aviation Fuel (HEFA-SPK).',
+        inlet: 'SAF Side-Draw Product from C-201',
+        outlet: 'Certified SAF Product Dispatch',
+        temp: 'Ambient / NOT SPECIFIED – Preliminary Design',
+        press: 'Atmospheric / Inert Blanketed (PRELIMINARY PFD)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Dedicated high-purity stainless-steel product tank with quality sampling manifold for ASTM D7566 compliance verification.',
+        desc: 'Large vertical stainless-steel product storage tank within concrete containment dike with caged ladder, top platform handrail, radar level gauge, and quality sampling station.',
+        notes: 'SAF yield case figures in the technical report conflict across scenarios and are intentionally not merged; capacity is NOT SPECIFIED – preliminary design.'
+      },
+      'TK-203': {
+        tag: 'TK-203',
+        name: 'HVO / Renewable Diesel Storage Tank',
+        zone: 'Zone 3 – Separation and Fractionation',
+        zoneNum: 3,
+        pos: [41.5, 0, 2.5],
+        labelOffset: [0, 8.0, 0],
+        connected: ['E-202', 'C-201'],
+        hasCutaway: false,
+        func: 'Stores heavy paraffinic hydrotreated vegetable oil (HVO) / renewable diesel co-product from the bottom cut of C-201.',
+        inlet: 'C-201 / E-202 Bottoms HVO Product Stream',
+        outlet: 'Renewable Diesel / HVO Product Export',
+        temp: 'Ambient / NOT SPECIFIED – Preliminary Design',
+        press: 'Atmospheric (PRELIMINARY PFD)',
+        flow: 'NOT SPECIFIED – Preliminary Design',
+        params: 'Equipped with level instrumentation, low-point drain, and export manifold inside concrete containment bund.',
+        desc: 'Vertical industrial storage tank inside concrete bund area with caged ladder, top safety handrail, level indicator, and export piping.',
+        notes: 'Tank capacity and HVO yield split are NOT SPECIFIED – preliminary design.'
+      }
+    };
+
+    // ----------------------------------------------------------------------------
+    // 2. ALL 11 PROCESS & UTILITY STREAMS DEFINITION
+    // ----------------------------------------------------------------------------
+    const STREAM_DEFINITIONS = [
+      { id: 'lipid_feed', name: '1. Lipid Feed', color: '#92400e', hex: 0x92400e, active: true, speed: 0.24, count: 46 },
+      { id: 'h2_makeup',  name: '2. Hydrogen Make-Up', color: '#2563eb', hex: 0x3b82f6, active: true, speed: 0.36, count: 16 },
+      { id: 'h2_recycle', name: '3. Hydrogen Recycle', color: '#38bdf8', hex: 0x60a5fa, active: true, speed: 0.34, count: 24 },
+      { id: 'effluent',   name: '4. Reactor Effluent', color: '#d97706', hex: 0xf59e0b, active: true, speed: 0.26, count: 32 },
+      { id: 'water_rem',  name: '5. Water Removal', color: '#9333ea', hex: 0xa855f7, active: true, speed: 0.28, count: 18 },
+      { id: 'naphtha',    name: '6. Naphtha Product', color: '#eab308', hex: 0xfde047, active: true, speed: 0.25, count: 24 },
+      { id: 'saf_prod',   name: '7. SAF Product', color: '#10b981', hex: 0x34d399, active: true, speed: 0.25, count: 18 },
+      { id: 'hvo_prod',   name: '8. HVO Product', color: '#78350f', hex: 0xb45309, active: true, speed: 0.22, count: 18 },
+      { id: 'purge_gas',  name: '9. Purge Gas', color: '#64748b', hex: 0x94a3b8, active: true, speed: 0.35, count: 16 },
+      { id: 'hot_util',   name: '10. Heating Utility', color: '#ea580c', hex: 0xf97316, active: true, speed: 0.25, count: 24 },
+      { id: 'cool_water', name: '11. Cooling Utility', color: '#06b6d4', hex: 0x22d3ee, active: true, speed: 0.25, count: 22 }
+    ];
+
+    // ----------------------------------------------------------------------------
+    // 3. THREE.JS ENGINE, PMREM HDRI ENVIRONMENT & LIGHTING
+    // ----------------------------------------------------------------------------
+    let scene, camera, renderer, controls, envMapRT;
+    let sunLight, hemiLight, ambientLight;
+    let nightLights = [];
+    let beaconMeshes = [];
+    let coolingFanBlades = [];
+    let agitatorShafts = [];
+
+    let isDayMode = true;
+    let isSimRunning = true;
+    let showLabels = true;
+    let showPiping = true;
+    let globalCutaway = false;
+    let isolatedTag = null;
+
+    const equipmentMeshes = {};
+    const equipmentOuterShells = {};
+    const equipmentInternals = {};
+    const raycastTargets = [];
+    let selectedTag = null;
+    let hoveredTag = null;
+    let selectionRing = null;
+
+    const pipingGroup = new THREE.Group();
+    const environmentGroup = new THREE.Group();
+    const streamRoutes = {};
+    const flowParticles = [];
+
+    let cameraAnim = null;
+    let isFlyThrough = false;
+    let flyThroughStart = 0;
+
+    function initScene() {
+      const container = document.getElementById('canvas-container');
+
+      scene = new THREE.Scene();
+
+      camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.4, 650);
+      camera.position.set(16, 40, 62);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI * 0.488;
+      controls.minDistance = 4.5;
+      controls.maxDistance = 175;
+      controls.target.set(3, 5, -7);
+      controls.update();
+
+      controls.addEventListener('start', () => {
+        cameraAnim = null;
+        if (isFlyThrough) stopFlyThrough();
+      });
+
+      generateProceduralEnvironmentMap(true);
+      setupLighting();
+      buildMaterials();
+      buildPlantEnvironment();
+      buildAllEquipment();
+      buildPipingAndStreams();
+      buildSelectionIndicator();
+      initUI();
+
+      window.addEventListener('resize', onWindowResize);
+      renderer.domElement.addEventListener('pointermove', onPointerMove);
+      renderer.domElement.addEventListener('pointerdown', onPointerDown);
+      renderer.domElement.addEventListener('pointerup', onPointerUp);
+
+      // Dismiss loading screen smoothly
+      setTimeout(() => {
+        const loader = document.getElementById('loading-overlay');
+        loader.style.opacity = '0';
+        setTimeout(() => loader.remove(), 500);
+      }, 250);
+    }
+
+    // Procedural HDRI-like Sky/Horizon PMREM Environment for Realistic Metallic Reflections
+    function generateProceduralEnvironmentMap(day = true) {
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      pmremGenerator.compileEquirectangularShader();
+
+      const envScene = new THREE.Scene();
+      const skyGeo = new THREE.SphereGeometry(100, 32, 16);
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      if (day) {
+        grad.addColorStop(0.0, '#1e40af');
+        grad.addColorStop(0.38, '#60a5fa');
+        grad.addColorStop(0.49, '#e0f2fe');
+        grad.addColorStop(0.52, '#94a3b8');
+        grad.addColorStop(1.0, '#334155');
+      } else {
+        grad.addColorStop(0.0, '#020617');
+        grad.addColorStop(0.45, '#0f172a');
+        grad.addColorStop(0.51, '#1e293b');
+        grad.addColorStop(1.0, '#090d16');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Sun or moon specular highlight disc in reflection map
+      ctx.beginPath();
+      ctx.arc(380, day ? 58 : 65, day ? 18 : 10, 0, Math.PI * 2);
+      ctx.fillStyle = day ? 'rgba(255, 251, 235, 0.95)' : 'rgba(186, 230, 253, 0.45)';
+      ctx.fill();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      const skyMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide });
+      envScene.add(new THREE.Mesh(skyGeo, skyMat));
+
+      if (envMapRT) envMapRT.dispose();
+      envMapRT = pmremGenerator.fromScene(envScene, 0.04);
+      scene.environment = envMapRT.texture;
+      scene.background = day ? new THREE.Color(0x9bb8d3) : new THREE.Color(0x050914);
+      scene.fog = new THREE.FogExp2(day ? 0x9bb8d3 : 0x050914, day ? 0.0036 : 0.0052);
+      pmremGenerator.dispose();
+    }
+
+    // ----------------------------------------------------------------------------
+    // 4. HIGH-RES PROCEDURAL PBR TEXTURES & REFINERY MATERIALS
+    // ----------------------------------------------------------------------------
+    const MAT = {};
+
+    function createProceduralTexture(mode, repeatX = 4, repeatY = 4) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      if (mode === 'concrete_yard') {
+        ctx.fillStyle = '#687382';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 12000; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.055)';
+          ctx.fillRect(x, y, 2, 2);
+        }
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, 510, 510);
+        ctx.beginPath();
+        ctx.moveTo(256, 0); ctx.lineTo(256, 512);
+        ctx.moveTo(0, 256); ctx.lineTo(512, 256);
+        ctx.stroke();
+      } else if (mode === 'asphalt') {
+        ctx.fillStyle = '#1f2630';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 18000; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.08)';
+          ctx.fillRect(x, y, 2, 2);
+        }
+      } else if (mode === 'brushed_steel') {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let y = 0; y < 512; y += 2) {
+          ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.04)';
+          ctx.fillRect(0, y, 512, 1);
+        }
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 128); ctx.lineTo(512, 128);
+        ctx.moveTo(0, 384); ctx.lineTo(512, 384);
+        ctx.moveTo(256, 0); ctx.lineTo(256, 128);
+        ctx.moveTo(128, 128); ctx.lineTo(128, 384);
+        ctx.stroke();
+      } else if (mode === 'insulation_cladding') {
+        ctx.fillStyle = '#b9c4d0';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let x = 0; x < 512; x += 8) {
+          ctx.fillStyle = (x / 8) % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(30,41,59,0.06)';
+          ctx.fillRect(x, 0, 4, 512);
+        }
+        ctx.fillStyle = '#64748b';
+        [64, 192, 320, 448].forEach(y => ctx.fillRect(0, y, 512, 5));
+      } else if (mode === 'grating') {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 512; i += 16) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function buildMaterials() {
+      const yardTex = createProceduralTexture('concrete_yard', 18, 14);
+      const padTex = createProceduralTexture('concrete_yard', 5, 5);
+      const asphaltTex = createProceduralTexture('asphalt', 12, 2);
+      const steelTex = createProceduralTexture('brushed_steel', 3, 3);
+      const claddingTex = createProceduralTexture('insulation_cladding', 4, 3);
+      const gratingTex = createProceduralTexture('grating', 8, 8);
+
+      MAT.ground = new THREE.MeshStandardMaterial({ map: yardTex, roughness: 0.9, metalness: 0.04 });
+      MAT.pad = new THREE.MeshStandardMaterial({ map: padTex, color: 0x8792a0, roughness: 0.84, metalness: 0.06 });
+      MAT.concrete = new THREE.MeshStandardMaterial({ color: 0x8f99a6, roughness: 0.88, metalness: 0.04 });
+      MAT.asphalt = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.92, metalness: 0.03 });
+
+      MAT.stainless = new THREE.MeshStandardMaterial({
+        color: 0xdbe3ec,
+        map: steelTex,
+        metalness: 0.86,
+        roughness: 0.22
+      });
+      MAT.carbonSteel = new THREE.MeshStandardMaterial({
+        color: 0x4b5563,
+        map: steelTex,
+        metalness: 0.72,
+        roughness: 0.36
+      });
+      MAT.insulation = new THREE.MeshStandardMaterial({
+        color: 0xcbd5e1,
+        map: claddingTex,
+        metalness: 0.78,
+        roughness: 0.32
+      });
+      MAT.structuralSteel = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        metalness: 0.65,
+        roughness: 0.42
+      });
+      MAT.grating = new THREE.MeshStandardMaterial({
+        map: gratingTex,
+        metalness: 0.75,
+        roughness: 0.38
+      });
+      MAT.safetyYellow = new THREE.MeshStandardMaterial({
+        color: 0xeab308,
+        metalness: 0.3,
+        roughness: 0.42
+      });
+      MAT.motorBlue = new THREE.MeshStandardMaterial({
+        color: 0x1d4ed8,
+        metalness: 0.6,
+        roughness: 0.32
+      });
+      MAT.fireRed = new THREE.MeshStandardMaterial({
+        color: 0xdc2626,
+        metalness: 0.45,
+        roughness: 0.35
+      });
+
+      // Standardized Refinery Process & Utility Pipe Colors
+      MAT.pipeHydrocarbon = new THREE.MeshStandardMaterial({ color: 0x7c3f11, metalness: 0.5, roughness: 0.34 });
+      MAT.pipeHydrogen = new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.5, roughness: 0.32 });
+      MAT.pipeCoolingWater = new THREE.MeshStandardMaterial({ color: 0x06b6d4, metalness: 0.45, roughness: 0.32 });
+      MAT.pipeHotUtility = new THREE.MeshStandardMaterial({ color: 0xea580c, metalness: 0.45, roughness: 0.34 });
+      MAT.pipeWastewater = new THREE.MeshStandardMaterial({ color: 0x9333ea, metalness: 0.45, roughness: 0.34 });
+
+      // Internals & Cutaway Materials
+      MAT.catalystBed = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.85, metalness: 0.15 });
+      MAT.copperTube = new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.85, roughness: 0.25 });
+      MAT.traySteel = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.28 });
+      MAT.liquidHydro = new THREE.MeshStandardMaterial({ color: 0xd97706, transparent: true, opacity: 0.65, roughness: 0.15 });
+      MAT.liquidWater = new THREE.MeshStandardMaterial({ color: 0x7e22ce, transparent: true, opacity: 0.68, roughness: 0.15 });
+    }
+
+    function setupLighting() {
+      ambientLight = new THREE.AmbientLight(0xdbeafe, 0.35);
+      scene.add(ambientLight);
+
+      hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.55);
+      hemiLight.position.set(0, 70, 0);
+      scene.add(hemiLight);
+
+      sunLight = new THREE.DirectionalLight(0xfffbeb, 1.45);
+      sunLight.position.set(48, 78, 44);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 10;
+      sunLight.shadow.camera.far = 210;
+      const d = 64;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.bias = -0.0004;
+      scene.add(sunLight);
+    }
+
+    // ----------------------------------------------------------------------------
+    // 5. INDUSTRIAL REFINERY INFRASTRUCTURE (ROADS, RACKS, CONTROL ROOM, UTILITIES, FIREWATER)
+    // ----------------------------------------------------------------------------
+    function buildPlantEnvironment() {
+      scene.add(environmentGroup);
+
+      // Concrete plant apron
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(190, 150), MAT.ground);
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      environmentGroup.add(ground);
+
+      // Perimeter Asphalt Access Roads
+      const roadSpecs = [
+        [2, 11.5, 116, 6.5],
+        [2, -27.5, 116, 5.5],
+        [-52, -8, 5.5, 44],
+        [55, -8, 5.5, 44]
+      ];
+      roadSpecs.forEach(([x, z, w, d]) => {
+        const road = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), MAT.asphalt);
+        road.position.set(x, 0.04, z);
+        road.receiveShadow = true;
+        environmentGroup.add(road);
+      });
+
+      // Centerline road markings & drainage grates
+      for (let x = -48; x <= 50; x += 5) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.09, 0.18), MAT.safetyYellow);
+        stripe.position.set(x, 0.045, 11.5);
+        environmentGroup.add(stripe);
+
+        const drain = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.55), MAT.grating);
+        drain.position.set(x, 0.03, 7.2);
+        environmentGroup.add(drain);
+      }
+
+      // Three Process Zone Concrete Pads with Safety Curbs
+      createProcessPad(-26.5, -10.5, 27, 22, 0.24);
+      createProcessPad(6.5, -9.5, 32, 24, 0.26);
+      createProcessPad(35.5, -6.5, 22, 26, 0.24);
+
+      // Secondary Containment Bund Wall around TK-201, TK-202, TK-203 & TK-101
+      buildBundWall(41.5, -6.0, 10.6, 24.6, 1.15);
+      buildBundWall(-36.0, -14.0, 8.2, 8.2, 0.95);
+
+      // Multi-Tier Structural Steel Pipe Racks + Cable Trays + Junction Boxes
+      buildPipeRackSpine(-38, 43, -21.5, 5.2, 7.2, true);
+      buildPipeRackSpine(-13, 25, -5.5, 4.4, 5.8, false);
+
+      // Blast-Resistant Refinery Control Room & MCC Substation
+      buildControlRoom(-34, 21);
+
+      // Utility Island: Cooling Water Tower, Hot Oil Heater, Wastewater Treatment
+      buildUtilityArea(-20, -35);
+
+      // Firewater Storage Tank, Pump House & Red Hydrants
+      buildFirewaterSystem(28, 21);
+
+      // Perimeter Security Fence & Safety Bollards
+      buildPerimeterFenceAndBollards();
+    }
+
+    function createProcessPad(x, z, w, d, h) {
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), MAT.pad);
+      pad.position.set(x, h / 2, z);
+      pad.receiveShadow = true;
+      pad.castShadow = true;
+      environmentGroup.add(pad);
+
+      const c1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.08, 0.24), MAT.safetyYellow);
+      c1.position.set(x, h + 0.02, z + d / 2);
+      const c2 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.08, 0.24), MAT.safetyYellow);
+      c2.position.set(x, h + 0.02, z - d / 2);
+      environmentGroup.add(c1, c2);
+    }
+
+    function buildBundWall(cx, cz, w, d, h) {
+      const t = 0.36;
+      const specs = [
+        [w, h, t, cx, h / 2, cz - d / 2],
+        [w, h, t, cx, h / 2, cz + d / 2],
+        [t, h, d, cx - w / 2, h / 2, cz],
+        [t, h, d, cx + w / 2, h / 2, cz]
+      ];
+      specs.forEach(([bw, bh, bd, px, py, pz]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), MAT.concrete);
+        m.position.set(px, py, pz);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        environmentGroup.add(m);
+      });
+    }
+
+    function buildPipeRackSpine(xStart, xEnd, zCenter, tier1Y, tier2Y, hasCableTray) {
+      const width = 3.2;
+      const step = 6.0;
+
+      for (let x = xStart; x <= xEnd; x += step) {
+        [-width / 2, width / 2].forEach(dz => {
+          const col = new THREE.Mesh(new THREE.BoxGeometry(0.28, tier2Y + 0.6, 0.28), MAT.structuralSteel);
+          col.position.set(x, (tier2Y + 0.6) / 2, zCenter + dz);
+          col.castShadow = true;
+          environmentGroup.add(col);
+
+          const foot = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.45, 0.68), MAT.concrete);
+          foot.position.set(x, 0.225, zCenter + dz);
+          environmentGroup.add(foot);
+        });
+
+        [tier1Y, tier2Y].forEach(ty => {
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, width + 0.65), MAT.structuralSteel);
+          beam.position.set(x, ty, zCenter);
+          beam.castShadow = true;
+          environmentGroup.add(beam);
+        });
+
+        // Electrical junction box on alternate columns
+        if (Math.abs(x) % 12 === 2) {
+          const jbox = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.55, 0.25), MAT.stainless);
+          jbox.position.set(x, 1.8, zCenter + width / 2 + 0.25);
+          environmentGroup.add(jbox);
+        }
+      }
+
+      const len = xEnd - xStart;
+      const midX = (xStart + xEnd) / 2;
+      [-width / 2, width / 2].forEach(dz => {
+        const str = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 0.22), MAT.structuralSteel);
+        str.position.set(midX, tier2Y, zCenter + dz);
+        environmentGroup.add(str);
+      });
+
+      if (hasCableTray) {
+        const tray = new THREE.Mesh(new THREE.BoxGeometry(len, 0.12, 0.65), MAT.grating);
+        tray.position.set(midX, tier2Y + 0.42, zCenter + width / 2 - 0.35);
+        environmentGroup.add(tray);
+      }
+    }
+
+    function buildControlRoom(x, z) {
+      const grp = new THREE.Group();
+      grp.position.set(x, 0, z);
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(16.5, 4.8, 8.8), MAT.concrete);
+      body.position.set(0, 2.4, 0);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      grp.add(body);
+
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(17.0, 0.38, 9.3), MAT.structuralSteel);
+      roof.position.set(0, 4.9, 0);
+      grp.add(roof);
+
+      const winMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.45,
+        roughness: 0.12,
+        metalness: 0.85
+      });
+      for (let wx = -5.6; wx <= 5.6; wx += 3.7) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.35, 0.16), winMat);
+        win.position.set(wx, 2.8, -4.42);
+        grp.add(win);
+      }
+
+      const hvac = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.15, 2.1), MAT.stainless);
+      hvac.position.set(-4, 5.6, 0);
+      grp.add(hvac);
+
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 5.2, 8), MAT.structuralSteel);
+      mast.position.set(6.8, 7.4, -3.2);
+      grp.add(mast);
+
+      const beaconMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.5 });
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), beaconMat);
+      beacon.position.set(6.8, 10.1, -3.2);
+      grp.add(beacon);
+      beaconMeshes.push(beacon);
+
+      const lamp = new THREE.PointLight(0x38bdf8, 0, 38);
+      lamp.position.set(0, 5.4, -5.0);
+      grp.add(lamp);
+      nightLights.push(lamp);
+
+      environmentGroup.add(grp);
+    }
+
+    function buildUtilityArea(x, z) {
+      const grp = new THREE.Group();
+      grp.position.set(x, 0, z);
+
+      // Induced-Draft Cooling Tower (Cyan Utility Source)
+      const ctPad = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.32, 6.8), MAT.pad);
+      ctPad.position.set(0, 0.16, 0);
+      grp.add(ctPad);
+
+      const ctBody = new THREE.Mesh(new THREE.BoxGeometry(9.8, 4.6, 5.4), MAT.structuralSteel);
+      ctBody.position.set(0, 2.6, 0);
+      ctBody.castShadow = true;
+      grp.add(ctBody);
+
+      [-2.5, 2.5].forEach(fx => {
+        const shroud = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.75, 1.25, 24), MAT.stainless);
+        shroud.position.set(fx, 5.5, 0);
+        grp.add(shroud);
+
+        const fan = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.32), MAT.safetyYellow);
+        fan.position.set(fx, 5.6, 0);
+        grp.add(fan);
+        coolingFanBlades.push(fan);
+      });
+
+      // Hot Oil Fired Heater Package (Red/Orange Heating Utility Source)
+      const hoX = 16;
+      const hoPad = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.32, 6.6), MAT.pad);
+      hoPad.position.set(hoX, 0.16, 0);
+      grp.add(hoPad);
+
+      const furnace = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.85, 5.4, 24), MAT.carbonSteel);
+      furnace.position.set(hoX, 3.05, 0);
+      furnace.castShadow = true;
+      grp.add(furnace);
+
+      const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.78, 6.8, 18), MAT.stainless);
+      stack.position.set(hoX, 8.9, 0);
+      stack.castShadow = true;
+      grp.add(stack);
+
+      // Wastewater Equalization & Neutralization Basin (Purple Utility Destination)
+      const wwX = 30;
+      const wwBasin = new THREE.Mesh(new THREE.BoxGeometry(7.8, 1.65, 5.6), MAT.concrete);
+      wwBasin.position.set(wwX, 0.825, 0);
+      grp.add(wwBasin);
+
+      const wwFluid = new THREE.Mesh(new THREE.BoxGeometry(7.1, 0.2, 4.9), MAT.pipeWastewater);
+      wwFluid.position.set(wwX, 1.56, 0);
+      grp.add(wwFluid);
+
+      [0, 16, 30].forEach(lx => {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 8.8, 8), MAT.structuralSteel);
+        pole.position.set(lx - 4, 4.4, 4.2);
+        grp.add(pole);
+        const pl = new THREE.PointLight(0xfef08a, 0, 35);
+        pl.position.set(lx - 4, 8.7, 4.4);
+        grp.add(pl);
+        nightLights.push(pl);
+      });
+
+      environmentGroup.add(grp);
+    }
+
+    function buildFirewaterSystem(x, z) {
+      const grp = new THREE.Group();
+      grp.position.set(x, 0, z);
+
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(13, 0.3, 8), MAT.pad);
+      pad.position.y = 0.15;
+      grp.add(pad);
+
+      // Red Firewater Tank
+      const fwTank = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 5.2, 28), MAT.fireRed);
+      fwTank.position.set(-3.2, 2.9, 0);
+      fwTank.castShadow = true;
+      grp.add(fwTank);
+
+      const fwRoof = new THREE.Mesh(new THREE.ConeGeometry(2.46, 0.9, 28), MAT.fireRed);
+      fwRoof.position.set(-3.2, 5.95, 0);
+      grp.add(fwRoof);
+
+      // Fire Pump House
+      const pumpHouse = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.4, 4.6), MAT.stainless);
+      pumpHouse.position.set(2.8, 1.95, 0);
+      pumpHouse.castShadow = true;
+      grp.add(pumpHouse);
+
+      // Red Fire Hydrants along main road
+      [-30, -5, 22, 42].forEach(hx => {
+        const hyd = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.85, 12), MAT.fireRed);
+        hyd.position.set(hx - x, 0.425, 7.6 - z);
+        grp.add(hyd);
+      });
+
+      environmentGroup.add(grp);
+    }
+
+    function buildPerimeterFenceAndBollards() {
+      const bollardGeo = new THREE.CylinderGeometry(0.11, 0.11, 1.1, 10);
+      for (let x = -44; x <= 46; x += 6) {
+        const b = new THREE.Mesh(bollardGeo, MAT.safetyYellow);
+        b.position.set(x, 0.55, 7.6);
+        b.castShadow = true;
+        environmentGroup.add(b);
+      }
+
+      const postGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8);
+      for (let x = -56; x <= 58; x += 8) {
+        [-39, 28].forEach(fz => {
+          const post = new THREE.Mesh(postGeo, MAT.structuralSteel);
+          post.position.set(x, 1.3, fz);
+          environmentGroup.add(post);
+        });
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 6. CAD-GRADE EQUIPMENT BUILDERS (LATHE DISHED HEADS, BOLTED FLANGES & INTERNALS)
+    // ----------------------------------------------------------------------------
+    function createLatheVesselShell(radius, cylHeight, headRatio = 0.55, segments = 36) {
+      const pts = [];
+      const steps = 14;
+      const headH = radius * headRatio;
+
+      for (let i = 0; i <= steps; i++) {
+        const theta = -Math.PI / 2 + (i / steps) * (Math.PI / 2);
+        const r = Math.cos(theta) * radius;
+        const y = Math.sin(theta) * headH;
+        pts.push(new THREE.Vector2(Math.max(0.001, r), y));
+      }
+      pts.push(new THREE.Vector2(radius, cylHeight));
+      for (let i = 1; i <= steps; i++) {
+        const theta = (i / steps) * (Math.PI / 2);
+        const r = Math.cos(theta) * radius;
+        const y = cylHeight + Math.sin(theta) * headH;
+        pts.push(new THREE.Vector2(Math.max(0.001, r), y));
+      }
+      return new THREE.LatheGeometry(pts, segments);
+    }
+
+    function createBoltedFlange(pipeRadius, mat = MAT.carbonSteel) {
+      const grp = new THREE.Group();
+      const disk = new THREE.Mesh(new THREE.CylinderGeometry(pipeRadius * 1.85, pipeRadius * 1.85, 0.09, 18), mat);
+      grp.add(disk);
+
+      const boltGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.14, 6);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const bolt = new THREE.Mesh(boltGeo, MAT.stainless);
+        bolt.position.set(Math.cos(a) * pipeRadius * 1.48, 0, Math.sin(a) * pipeRadius * 1.48);
+        grp.add(bolt);
+      }
+      return grp;
+    }
+
+    function addAnchorBolts(group, radius, baseY) {
+      const boltGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.22, 6);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const b = new THREE.Mesh(boltGeo, MAT.stainless);
+        b.position.set(Math.cos(a) * (radius + 0.15), baseY + 0.08, Math.sin(a) * (radius + 0.15));
+        group.add(b);
+      }
+    }
+
+    function addLadderAndPlatform(group, radius, height, angleRad = 0) {
+      const x = Math.cos(angleRad) * (radius + 0.36);
+      const z = Math.sin(angleRad) * (radius + 0.36);
+
+      const ladderGrp = new THREE.Group();
+      ladderGrp.position.set(x, 0, z);
+      ladderGrp.rotation.y = -angleRad;
+
+      [-0.22, 0.22].forEach(dz => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, height + 0.85, 0.06), MAT.safetyYellow);
+        rail.position.set(0, (height + 0.85) / 2, dz);
+        ladderGrp.add(rail);
+      });
+
+      for (let y = 0.4; y <= height + 0.4; y += 0.35) {
+        const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.44, 6), MAT.safetyYellow);
+        rung.rotation.x = Math.PI / 2;
+        rung.position.set(0, y, 0);
+        ladderGrp.add(rung);
+      }
+
+      for (let y = 2.4; y <= height + 0.6; y += 0.9) {
+        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.022, 6, 14, Math.PI * 1.3), MAT.safetyYellow);
+        hoop.rotation.x = Math.PI / 2;
+        hoop.rotation.z = -Math.PI * 0.65;
+        hoop.position.set(0.28, y, 0);
+        ladderGrp.add(hoop);
+      }
+      group.add(ladderGrp);
+
+      const topRail = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.94, 0.035, 8, 28), MAT.safetyYellow);
+      topRail.rotation.x = Math.PI / 2;
+      topRail.position.set(0, height + 0.88, 0);
+      group.add(topRail);
+
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.88, 6), MAT.safetyYellow);
+        post.position.set(Math.cos(a) * radius * 0.94, height + 0.44, Math.sin(a) * radius * 0.94);
+        group.add(post);
+      }
+    }
+
+    function addInstrumentTransmitter(group, x, y, z, colorHex = 0x38bdf8) {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.36, 8), MAT.stainless);
+      stem.position.set(x, y, z);
+      group.add(stem);
+
+      const dialMat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: 0.3,
+        metalness: 0.55,
+        roughness: 0.25
+      });
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.11, 16), dialMat);
+      head.rotation.x = Math.PI / 2;
+      head.position.set(x, y + 0.2, z);
+      group.add(head);
+    }
+
+    function addPSV(group, x, y, z) {
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.45, 12), MAT.fireRed);
+      body.position.set(x, y, z);
+      group.add(body);
+      const bonnet = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.35, 12), MAT.stainless);
+      bonnet.position.set(x, y + 0.38, z);
+      group.add(bonnet);
+    }
+
+    function registerEquipment(tag, group, outerShells = [], internals = []) {
+      group.traverse(child => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+          child.userData.equipTag = tag;
+          raycastTargets.push(child);
+        }
+      });
+      equipmentMeshes[tag] = group;
+      equipmentOuterShells[tag] = outerShells;
+      equipmentInternals[tag] = internals;
+      scene.add(group);
+    }
+
+    // 1. Vertical Storage Tank (TK-101, TK-102, TK-201, TK-202, TK-203)
+    function buildStorageTank(tag, radius, height, shellMat) {
+      const data = EQUIPMENT_DATA[tag];
+      const grp = new THREE.Group();
+      grp.position.set(...data.pos);
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.38, radius + 0.48, 0.48, 36), MAT.concrete);
+      base.position.y = 0.24;
+      grp.add(base);
+      addAnchorBolts(grp, radius + 0.05, 0.48);
+
+      const shell = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 36), shellMat);
+      shell.position.y = 0.48 + height / 2;
+      grp.add(shell);
+
+      for (let r = 1; r <= 3; r++) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(radius + 0.025, 0.032, 6, 36), MAT.structuralSteel);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.48 + (height / 4) * r;
+        grp.add(ring);
+      }
+
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(radius + 0.1, 1.15, 36), shellMat);
+      roof.position.y = 0.48 + height + 0.575;
+      grp.add(roof);
+
+      const manway = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.48, 18), MAT.carbonSteel);
+      manway.rotation.z = Math.PI / 2;
+      manway.position.set(radius + 0.18, 1.35, 0);
+      grp.add(manway);
+      const mwFlange = createBoltedFlange(0.24);
+      mwFlange.rotation.z = Math.PI / 2;
+      mwFlange.position.set(radius + 0.42, 1.35, 0);
+      grp.add(mwFlange);
+
+      addLadderAndPlatform(grp, radius, 0.48 + height, Math.PI * 0.25);
+      addInstrumentTransmitter(grp, 0, 0.48 + height + 1.2, 0, 0x10b981);
+
+      registerEquipment(tag, grp, [shell, roof], []);
+    }
+
+    // 2. Centrifugal Pump Skid (P-101, P-201)
+    function buildPumpSkid(tag) {
+      const data = EQUIPMENT_DATA[tag];
+      const grp = new THREE.Group();
+      grp.position.set(...data.pos);
+
+      const ped = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.46, 1.35), MAT.concrete);
+      ped.position.y = 0.23;
+      grp.add(ped);
+
+      const skid = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.15, 1.15), MAT.structuralSteel);
+      skid.position.y = 0.535;
+      grp.add(skid);
+
+      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 1.05, 22), MAT.motorBlue);
+      motor.rotation.z = Math.PI / 2;
+      motor.position.set(-0.48, 1.05, 0);
+      grp.add(motor);
+
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.36), MAT.safetyYellow);
+      guard.position.set(0.18, 0.98, 0);
+      grp.add(guard);
+
+      const volute = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.38, 22), MAT.stainless);
+      volute.rotation.z = Math.PI / 2;
+      volute.position.set(0.58, 1.05, 0);
+      grp.add(volute);
+
+      const disch = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.7, 16), MAT.stainless);
+      disch.position.set(0.58, 1.55, 0);
+      grp.add(disch);
+
+      const fl = createBoltedFlange(0.14);
+      fl.position.set(0.58, 1.85, 0);
+      grp.add(fl);
+
+      addInstrumentTransmitter(grp, 0.58, 1.9, 0.25, 0x38bdf8);
+      registerEquipment(tag, grp, [], []);
+    }
+
+    // 3. Cartridge Filter Housing (F-101) with Cutaway Filter Element
+    function buildFilterHousing(tag) {
+      const data = EQUIPMENT_DATA[tag];
+      const grp = new THREE.Group();
+      grp.position.set(...data.pos);
+
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.36, 1.9), MAT.concrete);
+      pad.position.y = 0.18;
+      grp.add(pad);
+
+      [[-0.46, -0.46], [0.46, -0.46], [-0.46, 0.46], [0.46, 0.46]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 8), MAT.structuralSteel);
+        leg.position.set(lx, 0.88, lz);
+        grp.add(leg);
+      });
+
+      const shellGeo = createLatheVesselShell(0.6, 2.0, 0.55, 28);
+      const shell = new THREE.Mesh(shellGeo, MAT.stainless);
+      shell.position.y = 1.45;
+      grp.add(shell);
+
+      const fl = createBoltedFlange(0.42);
+      fl.position.y = 3.35;
+      grp.add(fl);
+
+      const cartridge = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.75, 20), MAT.grating);
+      cartridge.position.y = 2.45;
+      grp.add(cartridge);
+
+      addInstrumentTransmitter(grp, 0, 3.95, 0, 0xf59e0b);
+      registerEquipment(tag, grp, [shell], [cartridge]);
+    }
+
+    // 4. Vertical Pressure Vessel / Reactor / Agitated Vessel (T-101, D-101, R-101, R-102, V-101)
+    function buildVerticalVessel(tag, radius, cylHeight, options = {}) {
+      const data = EQUIPMENT_DATA[tag];
+      const grp = new THREE.Group();
+      grp.position.set(...data.pos);
+
+      const skirtH = options.skirtH || 1.5;
+      const shellMat = options.mat || MAT.stainless;
+      const internalsList = [];
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.58, radius + 0.68, 0.58, 32), MAT.concrete);
+      base.position.y = 0.29;
+      grp.add(base);
+      addAnchorBolts(grp, radius + 0.12, 0.58);
+
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.96, radius * 1.04, skirtH, 28), MAT.structuralSteel);
+      skirt.position.y = 0.58 + skirtH / 2;
+      grp.add(skirt);
+
+      const bottomHeadY = 0.58 + skirtH + radius * 0.55;
+      const vesselGeo = createLatheVesselShell(radius, cylHeight, 0.55, 36);
+      const outerShell = new THREE.Mesh(vesselGeo, shellMat);
+      outerShell.position.y = bottomHeadY;
+      grp.add(outerShell);
+
+      const numRings = options.rings || 3;
+      for (let i = 1; i <= numRings; i++) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(radius + 0.045, 0.055, 8, 32), MAT.carbonSteel);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = bottomHeadY + (cylHeight / (numRings + 1)) * i;
+        grp.add(ring);
+      }
+
+      if (options.type === 'reactor') {
+        const bed1 = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.86, radius * 0.86, cylHeight * 0.34, 24), MAT.catalystBed);
+        bed1.position.y = bottomHeadY + cylHeight * 0.26;
+        grp.add(bed1);
+
+        const bed2 = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.86, radius * 0.86, cylHeight * 0.34, 24), MAT.catalystBed);
+        bed2.position.y = bottomHeadY + cylHeight * 0.72;
+        grp.add(bed2);
+
+        const distTray = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.9, radius * 0.9, 0.14, 24), MAT.traySteel);
+        distTray.position.y = bottomHeadY + cylHeight * 0.93;
+        grp.add(distTray);
+
+        const quenchGrid = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.9, radius * 0.9, 0.16, 24), MAT.traySteel);
+        quenchGrid.position.y = bottomHeadY + cylHeight * 0.49;
+        grp.add(quenchGrid);
+
+        const thermowell = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, cylHeight * 0.95, 10), MAT.stainless);
+        thermowell.position.y = bottomHeadY + cylHeight * 0.5;
+        grp.add(thermowell);
+
+        internalsList.push(bed1, bed2, distTray, quenchGrid, thermowell);
+        addPSV(grp, radius * 0.65, bottomHeadY + cylHeight + radius * 0.65, 0);
+      }
+
+      if (options.type === 'agitator') {
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, cylHeight * 0.95, 12), MAT.stainless);
+        shaft.position.y = bottomHeadY + cylHeight * 0.52;
+        grp.add(shaft);
+
+        const imp1 = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.35, 0.12, 0.28), MAT.traySteel);
+        imp1.position.y = bottomHeadY + cylHeight * 0.28;
+        const imp2 = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.35, 0.12, 0.28), MAT.traySteel);
+        imp2.position.y = bottomHeadY + cylHeight * 0.62;
+        grp.add(imp1, imp2);
+        agitatorShafts.push(imp1, imp2);
+        internalsList.push(shaft, imp1, imp2);
+
+        const gearbox = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 0.75, 16), MAT.carbonSteel);
+        gearbox.position.y = bottomHeadY + cylHeight + radius * 0.55 + 0.35;
+        grp.add(gearbox);
+        const agMotor = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.85, 16), MAT.motorBlue);
+        agMotor.position.y = bottomHeadY + cylHeight + radius * 0.55 + 1.1;
+        grp.add(agMotor);
+      }
+
+      if (options.type === 'dryer') {
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.68, 0.08, 10, 28), MAT.copperTube);
+        coil.rotation.x = Math.PI / 2;
+        coil.position.y = bottomHeadY + cylHeight * 0.35;
+        const coil2 = coil.clone();
+        coil2.position.y = bottomHeadY + cylHeight * 0.62;
+        grp.add(coil, coil2);
+        internalsList.push(coil, coil2);
+      }
+
+      if (options.type === 'separator') {
+        const demister = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius * 0.88, 0.32, 24), MAT.grating);
+        demister.position.y = bottomHeadY + cylHeight * 0.82;
+        const liqPool = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.92, radius * 0.92, cylHeight * 0.38, 24), MAT.liquidHydro);
+        liqPool.position.y = bottomHeadY + cylHeight * 0.2;
+        grp.add(demister, liqPool);
+        internalsList.push(demister, liqPool);
+      }
+
+      if (options.platforms) {
+        options.platforms.forEach(ly => {
+          const deck = new THREE.Mesh(new THREE.CylinderGeometry(radius + 1.18, radius + 1.18, 0.14, 28), MAT.grating);
+          deck.position.y = ly;
+          grp.add(deck);
+
+          const rail = new THREE.Mesh(new THREE.TorusGeometry(radius + 1.15, 0.035, 8, 28), MAT.safetyYellow);
+          rail.rotation.x = Math.PI / 2;
+          rail.position.y = ly + 0.96;
+          grp.add(rail);
+        });
+        addLadderAndPlatform(grp, radius + 0.88, options.platforms[options.platforms.length - 1], Math.PI * 0.5);
+      }
+
+      addInstrumentTransmitter(grp, radius + 0.28, bottomHeadY + cylHeight * 0.65, 0, 0xf59e0b);
+      addInstrumentTransmitter(grp, -radius - 0.28, bottomHeadY + cylHeight * 0.35, 0, 0x38bdf8);
+
+      registerEquipment(tag, grp, [outerShell], internalsList);
+    }
+
+    // 5. Shell-and-Tube Heat Exchanger / Reboiler (E-101, E-102, E-103, E-201, E-202)
+    function buildHeatExchanger(tag, radius, length, elevationY = 0) {
+      const data = EQUIPMENT_DATA[tag];
+      const grp = new THREE.Group();
+      grp.position.set(data.pos[0], elevationY, data.pos[2]);
+
+      if (elevationY > 0) {
+        const frameH = elevationY;
+        [[-length * 0.32, -radius * 1.1], [length * 0.32, -radius * 1.1], [-length * 0.32, radius * 1.1], [length * 0.32, radius * 1.1]].forEach(([fx, fz]) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, frameH, 0.22), MAT.structuralSteel);
+          leg.position.set(fx, -frameH / 2 + 0.5, fz);
+          grp.add(leg);
+        });
+      } else {
+        [-length * 0.3, length * 0.3].forEach(sx => {
+          const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.38, radius * 1.9), MAT.concrete);
+          saddle.position.set(sx, 0.69, 0);
+          grp.add(saddle);
+        });
+      }
+
+      const centerY = 1.38 + radius;
+
+      const shell = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 28), MAT.stainless);
+      shell.rotation.z = Math.PI / 2;
+      shell.position.y = centerY;
+      grp.add(shell);
+
+      const internals = [];
+      const tubeGeo = new THREE.CylinderGeometry(0.032, 0.032, length * 0.96, 8);
+      for (let ty = -0.35; ty <= 0.35; ty += 0.175) {
+        for (let tz = -0.35; tz <= 0.35; tz += 0.175) {
+          if (ty * ty + tz * tz < 0.16) {
+            const tube = new THREE.Mesh(tubeGeo, MAT.copperTube);
+            tube.rotation.z = Math.PI / 2;
+            tube.position.set(0, centerY + ty, tz);
+            grp.add(tube);
+            internals.push(tube);
+          }
+        }
+      }
+      for (let bx = -length * 0.35; bx <= length * 0.35; bx += length * 0.175) {
+        const baffle = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.9, radius * 0.9, 0.04, 20), MAT.traySteel);
+        baffle.rotation.z = Math.PI / 2;
+        baffle.position.set(bx, centerY, 0);
+        grp.add(baffle);
+        internals.push(baffle);
+      }
+
+      [-length / 2, length / 2].forEach((ex, idx) => {
+        const fl = createBoltedFlange(radius * 0.62);
+        fl.rotation.z = Math.PI / 2;
+        fl.position.set(ex, centerY, 0);
+        grp.add(fl);
+
+        const bonnet = new THREE.Mesh(new THREE.SphereGeometry(radius, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2), MAT.carbonSteel);
+        bonnet.rotation.z = idx === 0 ? Math.PI / 2 : -Math.PI / 2;
+        bonnet.scale.set(1, 0.6, 1);
+        bonnet.position.set(ex, centerY, 0);
+        grp.add(bonnet);
+      });
+
+      addInstrumentTransmitter(grp, 0, centerY + radius + 0.18, 0.22, 0xf97316);
+      registerEquipment(tag, grp, [shell], internals);
+    }
+
+    // 6. Horizontal Drum / Water Separator / Reflux Drum (V-102, V-201)
+    function buildHorizontalDrum(tag, radius, length, hasWaterBoot = false) {
+      const data = EQUIPMENT_DATA[tag];
+      const grp = new THREE.Group();
+      grp.position.set(...data.pos);
+
+      [-length * 0.3, length * 0.3].forEach(sx => {
+        const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.44, 1.52, radius * 1.85), MAT.concrete);
+        saddle.position.set(sx, 0.76, 0);
+        grp.add(saddle);
+      });
+
+      const centerY = 1.52 + radius;
+      const shellGeo = createLatheVesselShell(radius, length, 0.55, 28);
+      const shell = new THREE.Mesh(shellGeo, MAT.stainless);
+      shell.rotation.z = -Math.PI / 2;
+      shell.position.set(-length / 2, centerY, 0);
+      grp.add(shell);
+
+      const internals = [];
+      const hydroLayer = new THREE.Mesh(new THREE.BoxGeometry(length * 0.9, radius * 0.55, radius * 1.4), MAT.liquidHydro);
+      hydroLayer.position.set(0, centerY - radius * 0.25, 0);
+      grp.add(hydroLayer);
+      internals.push(hydroLayer);
+
+      if (hasWaterBoot) {
+        const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.95, 18), MAT.carbonSteel);
+        boot.position.set(length * 0.15, centerY - radius - 0.35, 0);
+        grp.add(boot);
+
+        const waterLayer = new THREE.Mesh(new THREE.BoxGeometry(length * 0.85, radius * 0.25, radius * 1.2), MAT.liquidWater);
+        waterLayer.position.set(0, centerY - radius * 0.62, 0);
+        grp.add(waterLayer);
+        internals.push(waterLayer);
+      }
+
+      addInstrumentTransmitter(grp, 0, centerY + radius + 0.18, 0, 0x38bdf8);
+      registerEquipment(tag, grp, [shell], internals);
+    }
+
+    // 7. Hydrogen Compressor Package (K-101)
+    function buildCompressorPackage(tag) {
+      const data = EQUIPMENT_DATA[tag];
+      const grp = new THREE.Group();
+      grp.position.set(...data.pos);
+
+      const block = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.68, 3.7), MAT.concrete);
+      block.position.y = 0.34;
+      grp.add(block);
+
+      const skid = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.24, 3.3), MAT.structuralSteel);
+      skid.position.y = 0.8;
+      grp.add(skid);
+
+      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 2.05, 26), MAT.motorBlue);
+      motor.rotation.z = Math.PI / 2;
+      motor.position.set(-1.35, 1.9, 0);
+      grp.add(motor);
+
+      const crankcase = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.38, 1.55), MAT.carbonSteel);
+      crankcase.position.set(0.75, 1.7, 0);
+      grp.add(crankcase);
+
+      [-1.12, 1.12].forEach(cz => {
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.15, 20), MAT.stainless);
+        cyl.rotation.x = Math.PI / 2;
+        cyl.position.set(0.75, 1.8, cz);
+        grp.add(cyl);
+      });
+
+      [-0.88, 0.88].forEach((pz, idx) => {
+        const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 3.5, 20), idx === 0 ? MAT.pipeHydrogen : MAT.stainless);
+        bottle.rotation.z = Math.PI / 2;
+        bottle.position.set(0.5, 3.15, pz);
+        grp.add(bottle);
+      });
+
+      addInstrumentTransmitter(grp, 1.65, 3.5, 0.88, 0x3b82f6);
+      registerEquipment(tag, grp, [], []);
+    }
+
+    // 8. Inline Hydrogen/Lipid Mixing System (M-101)
+    function buildMixingSystem(tag) {
+      const data = EQUIPMENT_DATA[tag];
+      const grp = new THREE.Group();
+      grp.position.set(...data.pos);
+
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.25, 1.6), MAT.structuralSteel);
+      frame.position.y = 1.25;
+      grp.add(frame);
+
+      [[-1.2, -0.65], [1.2, -0.65], [-1.2, 0.65], [1.2, 0.65]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.25, 0.14), MAT.structuralSteel);
+        leg.position.set(lx, 0.625, lz);
+        grp.add(leg);
+      });
+
+      const mixer = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 2.5, 22), MAT.stainless);
+      mixer.rotation.z = Math.PI / 2;
+      mixer.position.y = 1.85;
+      grp.add(mixer);
+
+      const internals = [];
+      for (let mx = -0.8; mx <= 0.8; mx += 0.4) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.48, 0.06), MAT.traySteel);
+        blade.rotation.x = mx * 2;
+        blade.position.set(mx, 1.85, 0);
+        grp.add(blade);
+        internals.push(blade);
+      }
+
+      [-1.1, 0, 1.1].forEach(fx => {
+        const fl = createBoltedFlange(0.24);
+        fl.rotation.z = Math.PI / 2;
+        fl.position.set(fx, 1.85, 0);
+        grp.add(fl);
+      });
+
+      addInstrumentTransmitter(grp, 0.6, 2.38, 0, 0x38bdf8);
+      registerEquipment(tag, grp, [mixer], internals);
+    }
+
+    // 9. Vacuum Fractionation Column (C-201) with Detailed Trays, Downcomers & Cutaway Mode
+    function buildFractionationColumn(tag) {
+      const data = EQUIPMENT_DATA[tag];
+      const grp = new THREE.Group();
+      grp.position.set(...data.pos);
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.25, 0.72, 32), MAT.concrete);
+      base.position.y = 0.36;
+      grp.add(base);
+      addAnchorBolts(grp, 1.65, 0.72);
+
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.68, 2.2, 28), MAT.structuralSteel);
+      skirt.position.y = 1.82;
+      grp.add(skirt);
+
+      const colGeo = createLatheVesselShell(1.48, 11.4, 0.52, 36);
+      const colShell = new THREE.Mesh(colGeo, MAT.stainless);
+      colShell.position.y = 3.65;
+      grp.add(colShell);
+
+      const internals = [];
+      for (let i = 0; i < 14; i++) {
+        const ty = 4.3 + i * 0.74;
+        const tray = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.38, 0.07, 26), MAT.traySteel);
+        tray.position.y = ty;
+        grp.add(tray);
+
+        const downcomer = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.62, 0.9), MAT.carbonSteel);
+        downcomer.position.set(i % 2 === 0 ? 0.85 : -0.85, ty - 0.3, 0);
+        grp.add(downcomer);
+
+        const liqFilm = new THREE.Mesh(new THREE.CylinderGeometry(1.34, 1.34, 0.04, 24), MAT.liquidHydro);
+        liqFilm.position.y = ty + 0.05;
+        grp.add(liqFilm);
+
+        internals.push(tray, downcomer, liqFilm);
+      }
+
+      [4.5, 8.2, 12.0, 14.3].forEach(py => {
+        const deck = new THREE.Mesh(new THREE.CylinderGeometry(2.48, 2.48, 0.14, 28), MAT.grating);
+        deck.position.y = py;
+        grp.add(deck);
+
+        const rail = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.035, 8, 28), MAT.safetyYellow);
+        rail.rotation.x = Math.PI / 2;
+        rail.position.y = py + 0.96;
+        grp.add(rail);
+      });
+      addLadderAndPlatform(grp, 2.18, 14.3, Math.PI * 0.75);
+      addPSV(grp, 0.85, 15.65, 0);
+      addInstrumentTransmitter(grp, 0, 15.75, 0, 0x10b981);
+
+      registerEquipment(tag, grp, [colShell], internals);
+    }
+
+    function buildAllEquipment() {
+      // Zone 1
+      buildStorageTank('TK-101', 2.6, 6.5, MAT.carbonSteel);
+      buildPumpSkid('P-101');
+      buildFilterHousing('F-101');
+      buildVerticalVessel('T-101', 1.35, 3.6, { skirtH: 1.3, type: 'agitator', platforms: [4.8] });
+      buildVerticalVessel('D-101', 1.2, 3.2, { skirtH: 1.2, type: 'dryer', platforms: [4.2] });
+      buildStorageTank('TK-102', 2.4, 6.0, MAT.stainless);
+
+      // Zone 2
+      buildCompressorPackage('K-101');
+      buildMixingSystem('M-101');
+      buildHeatExchanger('E-101', 0.68, 3.4, 0);
+      buildVerticalVessel('R-101', 1.35, 7.6, { skirtH: 1.8, rings: 4, type: 'reactor', mat: MAT.insulation, platforms: [5.5, 9.2] });
+      buildHeatExchanger('E-102', 0.62, 3.0, 0);
+      buildVerticalVessel('R-102', 1.35, 7.6, { skirtH: 1.8, rings: 4, type: 'reactor', mat: MAT.insulation, platforms: [5.5, 9.2] });
+      buildHeatExchanger('E-103', 0.65, 3.4, 0);
+      buildVerticalVessel('V-101', 1.2, 4.2, { skirtH: 1.4, rings: 2, type: 'separator', platforms: [5.2] });
+      buildHorizontalDrum('V-102', 0.95, 3.4, true);
+
+      // Zone 3
+      buildFractionationColumn('C-201');
+      buildHeatExchanger('E-201', 0.65, 3.4, 3.8);
+      buildHorizontalDrum('V-201', 0.85, 2.8, false);
+      buildPumpSkid('P-201');
+      buildHeatExchanger('E-202', 0.72, 3.2, 0);
+      buildStorageTank('TK-201', 2.1, 5.6, MAT.carbonSteel);
+      buildStorageTank('TK-202', 2.5, 6.6, MAT.stainless);
+      buildStorageTank('TK-203', 2.2, 5.8, MAT.carbonSteel);
+    }
+
+    // ----------------------------------------------------------------------------
+    // 7. COMPLETE SWEPT PIPING NETWORK (WITH CORRECTED E-102 INTERHEATER)
+    // ----------------------------------------------------------------------------
+    function addPipeRun(points, radius, material, streamId = null, valveType = 'gate') {
+      const vecs = points.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+      const curvePath = new THREE.CurvePath();
+
+      for (let i = 0; i < vecs.length - 1; i++) {
+        curvePath.add(new THREE.LineCurve3(vecs[i], vecs[i + 1]));
+        if (i > 0) {
+          const elbow = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.22, 14, 12), material);
+          elbow.position.copy(vecs[i]);
+          pipingGroup.add(elbow);
+        }
+      }
+
+      for (let i = 0; i < vecs.length - 1; i++) {
+        const start = vecs[i];
+        const end = vecs[i + 1];
+        const dist = start.distanceTo(end);
+        if (dist < 0.01) continue;
+
+        const segGeo = new THREE.CylinderGeometry(radius, radius, dist, 14);
+        const segMesh = new THREE.Mesh(segGeo, material);
+        segMesh.position.copy(start).add(end).multiplyScalar(0.5);
+        segMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(start).normalize());
+        segMesh.castShadow = true;
+        pipingGroup.add(segMesh);
+
+        if (dist > 1.8) {
+          [0.14, dist - 0.14].forEach(offset => {
+            const dir = end.clone().sub(start).normalize();
+            const flPos = start.clone().addScaledVector(dir, offset);
+            const fl = createBoltedFlange(radius * 0.92);
+            fl.position.copy(flPos);
+            fl.quaternion.copy(segMesh.quaternion);
+            pipingGroup.add(fl);
+          });
+        }
+
+        if (valveType && dist > 3.4 && i === Math.floor((vecs.length - 1) / 2)) {
+          const mid = start.clone().add(end).multiplyScalar(0.5);
+          const valveBody = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.9, 14, 12), MAT.carbonSteel);
+          valveBody.position.copy(mid);
+          pipingGroup.add(valveBody);
+
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 8), MAT.stainless);
+          stem.position.set(mid.x, mid.y + 0.26, mid.z);
+          pipingGroup.add(stem);
+
+          if (valveType === 'control') {
+            const diaphragm = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.16, 16), MAT.safetyYellow);
+            diaphragm.position.set(mid.x, mid.y + 0.52, mid.z);
+            pipingGroup.add(diaphragm);
+          } else {
+            const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 8, 16), MAT.fireRed);
+            wheel.rotation.x = Math.PI / 2;
+            wheel.position.set(mid.x, mid.y + 0.48, mid.z);
+            pipingGroup.add(wheel);
+          }
+        }
+      }
+
+      if (streamId) {
+        if (!streamRoutes[streamId]) streamRoutes[streamId] = [];
+        streamRoutes[streamId].push(curvePath);
+      }
+    }
+
+    function buildPipingAndStreams() {
+      const rMain = 0.14;
+      const rSub = 0.10;
+
+      // 1. LIPID FEED (Brown): TK-101 -> P-101 -> F-101 -> T-101 -> D-101 -> TK-102 -> M-101 -> E-101 -> R-101 -> E-102 -> R-102
+      addPipeRun([[-33.4, 1.2, -14.0], [-29.2, 1.2, -14.0], [-29.2, 1.05, -14.0]], rMain, MAT.pipeHydrocarbon, 'lipid_feed', null);
+      addPipeRun([[-27.92, 1.85, -14.0], [-27.92, 2.45, -14.0], [-24.1, 2.45, -14.0]], rMain, MAT.pipeHydrocarbon, 'lipid_feed', 'gate');
+      addPipeRun([[-22.9, 1.85, -14.0], [-18.9, 1.85, -14.0], [-18.9, 4.3, -14.0]], rMain, MAT.pipeHydrocarbon, 'lipid_feed', 'control');
+      addPipeRun([[-16.1, 2.5, -14.0], [-16.1, 2.5, -9.5], [-17.5, 2.5, -9.5], [-17.5, 3.8, -6.7]], rMain, MAT.pipeHydrocarbon, 'lipid_feed', 'gate');
+      addPipeRun([[-18.7, 2.0, -5.5], [-22.5, 2.0, -5.5], [-22.5, 5.2, -4.5], [-24.1, 5.2, -4.5]], rMain, MAT.pipeHydrocarbon, 'lipid_feed', 'gate');
+      addPipeRun([[-24.1, 1.2, -4.5], [-14.0, 1.2, -4.5], [-14.0, 4.5, -5.5], [-6.5, 4.5, -5.5], [-6.5, 1.85, -8.5], [-5.9, 1.85, -8.5]], rMain, MAT.pipeHydrocarbon, 'lipid_feed', 'control');
+      addPipeRun([[-3.1, 1.85, -8.5], [-0.4, 1.85, -8.5]], rMain, MAT.pipeHydrocarbon, 'lipid_feed', null);
+      addPipeRun([[3.4, 2.05, -8.5], [5.2, 2.05, -8.5], [5.2, 10.9, -11.5], [8.0, 10.9, -11.5]], rMain, MAT.pipeHydrocarbon, 'lipid_feed', 'gate');
+      addPipeRun([[8.0, 1.6, -11.5], [10.8, 1.6, -11.5], [10.8, 2.0, -8.5], [11.8, 2.0, -8.5]], rMain, MAT.pipeHydrocarbon, 'lipid_feed', 'gate');
+      addPipeRun([[15.2, 2.0, -8.5], [16.5, 2.0, -8.5], [16.5, 10.9, -11.5], [19.0, 10.9, -11.5]], rMain, MAT.pipeHydrocarbon, 'lipid_feed', 'gate');
+
+      // 2. HYDROGEN MAKE-UP (Blue): Battery Limit -> K-101 -> M-101
+      addPipeRun([[-38.0, 7.35, -21.0], [-8.0, 7.35, -21.0], [-8.0, 3.15, -17.38]], rMain, MAT.pipeHydrogen, 'h2_makeup', 'control');
+      addPipeRun([[-4.5, 3.15, -15.62], [-4.5, 3.15, -8.5], [-4.5, 2.18, -8.5]], rMain, MAT.pipeHydrogen, 'h2_makeup', 'gate');
+
+      // 3. HYDROGEN RECYCLE (Blue): V-101 overhead -> Pipe Rack -> K-101 suction
+      addPipeRun([[11.5, 7.0, -1.5], [11.5, 7.45, -1.5], [11.5, 7.45, -22.2], [-9.2, 7.45, -22.2], [-9.2, 3.15, -17.38]], rMain, MAT.pipeHydrogen, 'h2_recycle', 'control');
+
+      // 4. REACTOR EFFLUENT (Amber/Brown): R-102 -> E-103 -> V-101 -> V-102 -> C-201
+      addPipeRun([[19.0, 1.6, -11.5], [19.0, 1.6, -5.0], [19.0, 2.0, -4.9]], rMain, MAT.pipeHydrocarbon, 'effluent', 'gate');
+      addPipeRun([[17.1, 2.0, -3.0], [14.2, 2.0, -3.0], [14.2, 4.3, -1.5], [12.7, 4.3, -1.5]], rMain, MAT.pipeHydrocarbon, 'effluent', 'gate');
+      addPipeRun([[10.3, 1.8, -1.5], [6.4, 1.8, -1.5]], rMain, MAT.pipeHydrocarbon, 'effluent', 'control');
+      addPipeRun([[2.6, 2.48, -1.5], [2.6, 4.6, -5.5], [24.2, 4.6, -5.5], [24.2, 8.3, -8.5], [26.02, 8.3, -8.5]], rMain, MAT.pipeHydrocarbon, 'effluent', 'control');
+
+      // 5. WATER REMOVAL (Purple): T-101 & V-102 -> Wastewater Basin
+      addPipeRun([[-17.5, 1.1, -14.0], [-17.5, 0.5, -18.5], [-17.5, 5.35, -21.8], [10.0, 5.35, -21.8], [10.0, 2.0, -32.2]], rSub, MAT.pipeWastewater, 'water_rem', 'gate');
+      addPipeRun([[5.0, 1.15, -1.5], [5.0, 0.5, -19.5], [5.0, 5.35, -21.8], [10.0, 5.35, -21.8]], rSub, MAT.pipeWastewater, 'water_rem', null);
+
+      // 6. NAPHTHA PRODUCT & REFLUX (Amber): C-201 overhead -> E-201 -> V-201 -> P-201 -> TK-201 & Reflux
+      addPipeRun([[27.5, 15.5, -8.5], [27.5, 16.0, -13.0], [33.5, 16.0, -13.0], [33.5, 6.5, -13.0]], rMain, MAT.pipeHydrocarbon, 'naphtha', null);
+      addPipeRun([[33.5, 5.1, -13.0], [33.5, 3.4, -6.5]], rSub, MAT.pipeHydrocarbon, 'naphtha', null);
+      addPipeRun([[33.5, 1.45, -6.5], [33.5, 1.45, -1.5], [33.5, 1.05, -1.5]], rSub, MAT.pipeHydrocarbon, 'naphtha', null);
+      addPipeRun([[34.08, 1.85, -1.5], [37.2, 1.85, -1.5], [37.2, 6.2, -14.5], [39.4, 6.2, -14.5]], rSub, MAT.pipeHydrocarbon, 'naphtha', 'control');
+      addPipeRun([[34.08, 1.85, -1.5], [30.6, 1.85, -1.5], [30.6, 13.7, -8.5], [28.9, 13.7, -8.5]], rSub, MAT.pipeHydrocarbon, 'naphtha', 'control');
+
+      // 7. SAF PRODUCT (Brown Hydrocarbon Line): C-201 mid side-draw -> TK-202
+      addPipeRun([[28.98, 9.6, -8.5], [36.2, 9.6, -8.5], [36.2, 7.1, -6.0], [39.0, 7.1, -6.0]], rMain, MAT.pipeHydrocarbon, 'saf_prod', 'control');
+
+      // 8. HVO PRODUCT (Brown Hydrocarbon Line): C-201 bottoms / E-202 -> TK-203
+      addPipeRun([[27.5, 2.5, -8.5], [27.5, 2.5, -3.8]], rMain, MAT.pipeHydrocarbon, 'hvo_prod', null);
+      addPipeRun([[29.3, 2.08, -2.0], [36.8, 2.08, -2.0], [36.8, 6.3, 2.5], [39.3, 6.3, 2.5]], rMain, MAT.pipeHydrocarbon, 'hvo_prod', 'control');
+
+      // 9. PURGE GAS (Blue): V-101 & V-201 off-gas -> Flare/Fuel Header
+      addPipeRun([[12.3, 6.6, -1.5], [15.5, 6.6, -1.5], [15.5, 7.55, -20.8], [43.0, 7.55, -20.8]], rSub, MAT.pipeHydrogen, 'purge_gas', 'control');
+      addPipeRun([[33.5, 3.35, -6.5], [33.5, 7.55, -20.8]], rSub, MAT.pipeHydrogen, 'purge_gas', null);
+
+      // 10. HEATING UTILITY (Red/Orange): Hot Oil Heater -> D-101, E-101, E-102 (Corrected Interheater!), E-202
+      addPipeRun([[-4.0, 3.5, -32.0], [-4.0, 5.45, -21.2], [-17.5, 5.45, -21.2], [-17.5, 3.5, -6.7]], rSub, MAT.pipeHotUtility, 'hot_util', 'control');
+      addPipeRun([[-4.0, 5.45, -21.2], [1.5, 5.45, -21.2], [1.5, 2.8, -8.5]], rSub, MAT.pipeHotUtility, 'hot_util', null);
+      addPipeRun([[1.5, 5.45, -21.2], [13.5, 5.45, -21.2], [13.5, 2.7, -8.5]], rSub, MAT.pipeHotUtility, 'hot_util', 'control');
+      addPipeRun([[13.5, 5.45, -21.2], [25.5, 5.45, -21.2], [25.5, 2.8, -2.0]], rSub, MAT.pipeHotUtility, 'hot_util', 'control');
+
+      // 11. COOLING UTILITY (Cyan): Cooling Tower -> E-103 Effluent Cooler, E-201 Overhead Condenser
+      addPipeRun([[-20.0, 3.5, -32.0], [-20.0, 5.35, -20.6], [19.0, 5.35, -20.6], [19.0, 2.7, -3.0]], rSub, MAT.pipeCoolingWater, 'cool_water', 'control');
+      addPipeRun([[19.0, 5.35, -20.6], [33.5, 5.35, -20.6], [33.5, 5.1, -13.0]], rSub, MAT.pipeCoolingWater, 'cool_water', 'control');
+
+      scene.add(pipingGroup);
+      createStreamParticles();
+    }
+
+    function createStreamParticles() {
+      const particleGeo = new THREE.SphereGeometry(0.19, 10, 8);
+      STREAM_DEFINITIONS.forEach(stream => {
+        const routes = streamRoutes[stream.id] || [];
+        if (routes.length === 0) return;
+
+        const mat = new THREE.MeshBasicMaterial({ color: stream.hex });
+        const perRoute = Math.max(2, Math.ceil(stream.count / routes.length));
+
+        routes.forEach(curve => {
+          for (let i = 0; i < perRoute; i++) {
+            const mesh = new THREE.Mesh(particleGeo, mat);
+            scene.add(mesh);
+            flowParticles.push({
+              streamId: stream.id,
+              curve: curve,
+              t: i / perRoute,
+              speed: stream.speed,
+              mesh: mesh
+            });
+          }
+        });
+      });
+    }
+
+    // ----------------------------------------------------------------------------
+    // 8. CUTAWAY X-RAY MODE, ISOLATED EQUIPMENT VIEW & INSPECTOR
+    // ----------------------------------------------------------------------------
+    const equipmentCutawayState = {};
+
+    function applyCutawayVisuals() {
+      Object.keys(equipmentMeshes).forEach(tag => {
+        const isCut = globalCutaway || (selectedTag === tag && equipmentCutawayState[tag]);
+        const shells = equipmentOuterShells[tag] || [];
+        shells.forEach(mesh => {
+          if (!mesh.userData.origMat) mesh.userData.origMat = mesh.material;
+          if (isCut) {
+            mesh.material = new THREE.MeshStandardMaterial({
+              color: 0x94a3b8,
+              transparent: true,
+              opacity: 0.18,
+              depthWrite: false,
+              metalness: 0.3,
+              roughness: 0.2
+            });
+          } else {
+            mesh.material = mesh.userData.origMat;
+          }
+        });
+      });
+    }
+
+    function toggleGlobalCutaway() {
+      globalCutaway = !globalCutaway;
+      document.getElementById('dot-cutaway').className = `w-2 h-2 rounded-full ${globalCutaway ? 'bg-amber-400' : 'bg-slate-500'}`;
+      applyCutawayVisuals();
+      showToast(globalCutaway ? 'Transparent Internals Cutaway Mode ON' : 'Solid Refinery Shell Mode ON');
+    }
+
+    function toggleSelectedCutaway() {
+      if (!selectedTag) return;
+      const data = EQUIPMENT_DATA[selectedTag];
+      if (!data.hasCutaway) {
+        showToast(`${selectedTag} does not have internal tray/bed cutaway geometry.`);
+        return;
+      }
+      equipmentCutawayState[selectedTag] = !equipmentCutawayState[selectedTag];
+      applyCutawayVisuals();
+      updateInspectorButtons();
+    }
+
+    function toggleIsolateEquipment() {
+      if (!selectedTag) return;
+      if (isolatedTag === selectedTag) {
+        exitIsolationMode();
+      } else {
+        isolatedTag = selectedTag;
+        environmentGroup.visible = false;
+        pipingGroup.visible = false;
+        Object.keys(equipmentMeshes).forEach(t => {
+          equipmentMeshes[t].visible = (t === isolatedTag);
+        });
+        document.getElementById('isolate-tag-label').textContent = isolatedTag;
+        document.getElementById('isolate-hud').classList.remove('hidden');
+        focusSelectedEquipment();
+        updateInspectorButtons();
+      }
+    }
+
+    function exitIsolationMode() {
+      isolatedTag = null;
+      environmentGroup.visible = true;
+      pipingGroup.visible = showPiping;
+      Object.keys(equipmentMeshes).forEach(t => {
+        equipmentMeshes[t].visible = true;
+      });
+      document.getElementById('isolate-hud').classList.add('hidden');
+      updateInspectorButtons();
+    }
+
+    function updateInspectorButtons() {
+      const cutBtn = document.getElementById('btn-insp-cutaway');
+      const isoBtn = document.getElementById('btn-insp-isolate');
+      const isCut = selectedTag && (globalCutaway || equipmentCutawayState[selectedTag]);
+      const isIso = selectedTag && isolatedTag === selectedTag;
+
+      cutBtn.className = `py-1.5 px-2 rounded-lg border font-medium transition text-[11px] flex items-center justify-center gap-1 ${
+        isCut ? 'bg-amber-600/35 border-amber-400 text-amber-200' : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-200'
+      }`;
+      isoBtn.className = `py-1.5 px-2 rounded-lg border font-medium transition text-[11px] flex items-center justify-center gap-1 ${
+        isIso ? 'bg-sky-600/40 border-sky-400 text-sky-100' : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-200'
+      }`;
+    }
+
+    function buildSelectionIndicator() {
+      const geo = new THREE.RingGeometry(1.8, 2.18, 40);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9
+      });
+      selectionRing = new THREE.Mesh(geo, mat);
+      selectionRing.rotation.x = -Math.PI / 2;
+      selectionRing.visible = false;
+      scene.add(selectionRing);
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    function onPointerDown(event) {
+      pointerDownPos = { x: event.clientX, y: event.clientY };
+    }
+
+    function onPointerMove(event) {
+      pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const visibleTargets = raycastTargets.filter(m => m.parent && m.parent.visible);
+      const hits = raycaster.intersectObjects(visibleTargets, false);
+
+      if (hits.length > 0) {
+        const tag = hits[0].object.userData.equipTag;
+        if (tag !== hoveredTag) {
+          hoveredTag = tag;
+          document.body.style.cursor = 'pointer';
+        }
+      } else if (hoveredTag) {
+        hoveredTag = null;
+        document.body.style.cursor = 'default';
+      }
+    }
+
+    function onPointerUp(event) {
+      const dx = event.clientX - pointerDownPos.x;
+      const dy = event.clientY - pointerDownPos.y;
+      if (Math.hypot(dx, dy) > 5) return;
+
+      pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const visibleTargets = raycastTargets.filter(m => m.parent && m.parent.visible);
+      const hits = raycaster.intersectObjects(visibleTargets, false);
+      if (hits.length > 0) {
+        const tag = hits[0].object.userData.equipTag;
+        if (tag) selectEquipmentByTag(tag, true);
+      }
+    }
+
+    function selectEquipmentByTag(tag, autoFocus = false) {
+      if (!tag || !EQUIPMENT_DATA[tag]) return;
+      if (isolatedTag && isolatedTag !== tag) exitIsolationMode();
+
+      selectedTag = tag;
+      const data = EQUIPMENT_DATA[tag];
+
+      const grp = equipmentMeshes[tag];
+      if (grp && selectionRing) {
+        const box = new THREE.Box3().setFromObject(grp);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const radius = Math.max(size.x, size.z) * 0.62;
+        selectionRing.scale.set(radius / 2, radius / 2, 1);
+        selectionRing.position.set(data.pos[0], 0.34, data.pos[2]);
+        selectionRing.visible = true;
+      }
+
+      document.querySelectorAll('.equip-label').forEach(el => {
+        el.classList.toggle('active', el.dataset.tag === tag);
+      });
+
+      document.getElementById('insp-tag').textContent = data.tag;
+      document.getElementById('insp-zone').textContent = data.zone;
+      document.getElementById('insp-name').textContent = data.name;
+      document.getElementById('insp-function').textContent = data.func;
+      document.getElementById('insp-inlet').textContent = data.inlet;
+      document.getElementById('insp-outlet').textContent = data.outlet;
+      document.getElementById('insp-temp').textContent = data.temp;
+      document.getElementById('insp-press').textContent = data.press;
+      document.getElementById('insp-flow').textContent = data.flow;
+      document.getElementById('insp-params').textContent = data.params;
+      document.getElementById('insp-desc').textContent = data.desc;
+      document.getElementById('insp-notes').textContent = data.notes;
+
+      const connDiv = document.getElementById('insp-connected');
+      connDiv.innerHTML = '';
+      (data.connected || []).forEach(cTag => {
+        const btn = document.createElement('button');
+        btn.className = 'px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600/40 border border-slate-600 hover:border-sky-400 font-mono-tech text-[11px] text-sky-300 transition';
+        btn.textContent = cTag;
+        btn.onclick = () => selectEquipmentByTag(cTag, true);
+        connDiv.appendChild(btn);
+      });
+
+      applyCutawayVisuals();
+      updateInspectorButtons();
+      document.getElementById('right-inspector').classList.remove('translate-x-[115%]');
+
+      if (autoFocus) focusSelectedEquipment();
+    }
+
+    function closeInspector() {
+      if (isolatedTag) exitIsolationMode();
+      document.getElementById('right-inspector').classList.add('translate-x-[115%]');
+      if (selectionRing) selectionRing.visible = false;
+      selectedTag = null;
+      applyCutawayVisuals();
+      document.querySelectorAll('.equip-label').forEach(el => el.classList.remove('active'));
+    }
+
+    function focusSelectedEquipment() {
+      if (!selectedTag || !EQUIPMENT_DATA[selectedTag]) return;
+      const p = EQUIPMENT_DATA[selectedTag].pos;
+      const lo = EQUIPMENT_DATA[selectedTag].labelOffset;
+      const target = new THREE.Vector3(p[0], lo[1] * 0.44, p[2]);
+      const camPos = new THREE.Vector3(p[0] + 9.5, Math.max(6.5, lo[1] * 0.82), p[2] + 13.5);
+      animateCameraTo(camPos, target, 0.95);
+    }
+
+    // ----------------------------------------------------------------------------
+    // 9. CAMERA PRESETS & CINEMATIC FLY-THROUGH
+    // ----------------------------------------------------------------------------
+    const CAMERA_PRESETS = {
+      drone:   { pos: [16, 40, 62], target: [3, 5, -7] },
+      iso:     { pos: [48, 36, 46], target: [3, 4, -7] },
+      zone1:   { pos: [-25, 17, 11], target: [-25, 3, -10] },
+      zone2:   { pos: [7, 21, 15], target: [7, 5, -9] },
+      zone3:   { pos: [35, 23, 17], target: [35, 6, -7] },
+      top:     { pos: [3, 88, -6.9], target: [3, 0, -7] },
+      front:   { pos: [3, 14, 58], target: [3, 6, -8] },
+      side:    { pos: [72, 16, -7], target: [3, 6, -7] },
+      closeup: { pos: [13, 11, 2], target: [13.5, 5, -10] },
+      reset:   { pos: [16, 40, 62], target: [3, 5, -7] }
+    };
+
+    function setCameraPreset(presetKey) {
+      if (isFlyThrough) stopFlyThrough();
+      if (isolatedTag) exitIsolationMode();
+      const p = CAMERA_PRESETS[presetKey];
+      if (!p) return;
+      animateCameraTo(new THREE.Vector3(...p.pos), new THREE.Vector3(...p.target), 1.05);
+    }
+
+    function animateCameraTo(destPos, destTarget, durationSec = 1.0) {
+      cameraAnim = {
+        startPos: camera.position.clone(),
+        startTarget: controls.target.clone(),
+        endPos: destPos,
+        endTarget: destTarget,
+        elapsed: 0,
+        duration: durationSec
+      };
+    }
+
+    const FLYTHROUGH_WAYPOINTS = [
+      {
+        t: 0,
+        pos: [-42, 14, 4],
+        target: [-26, 4, -12],
+        title: 'Zone 1 – Feed Preparation (TK-101 to TK-102)',
+        sub: 'Crude lipid storage (30–50 °C), filtration F-101, degumming T-101 & vacuum dryer D-101 (90–110 °C)'
+      },
+      {
+        t: 6,
+        pos: [-11, 15, 6],
+        target: [-4, 3, -11],
+        title: 'Zone 2 – Hydrogen Compression & Mixing (K-101, M-101)',
+        sub: 'Make-up & recycle H₂ compressed to 60–100 bar and mixed with dry lipid (<0.1 wt% H₂O)'
+      },
+      {
+        t: 12,
+        pos: [12, 19, 10],
+        target: [13.5, 6, -10],
+        title: 'Zone 2 – HDO Reactor R-101, Interheater E-102 & Isomerization R-102',
+        sub: 'R-101 (300–360 °C) → Heating Utility E-102 → R-102 (320–380 °C) at 60–100 bar, LHSV 1.0 h⁻¹'
+      },
+      {
+        t: 18,
+        pos: [12, 13, 12],
+        target: [8, 3, -2],
+        title: 'Zone 2 – High-Pressure & Water Separation (V-101, V-102)',
+        sub: 'V-101 (40–60 °C, 60–100 bar) recycles H₂; V-102 separates aqueous HDO reaction water'
+      },
+      {
+        t: 24,
+        pos: [24, 21, 14],
+        target: [32, 7, -8],
+        title: 'Zone 3 – Vacuum Fractionation & Product Storage (C-201, TK-201/202/203)',
+        sub: 'Vacuum column C-201 (20–50 mbar) fractionates Naphtha, SAF (TK-202), and HVO/Renewable Diesel'
+      },
+      {
+        t: 30,
+        pos: [16, 40, 62],
+        target: [3, 5, -7],
+        title: 'CarbonONE HEFA Digital Twin – Aerial Refinery Overview',
+        sub: 'Complete 23-unit integrated bacterial lipid to Sustainable Aviation Fuel plant'
+      }
+    ];
+
+    function toggleFlyThrough() {
+      if (isFlyThrough) {
+        stopFlyThrough();
+      } else {
+        if (isolatedTag) exitIsolationMode();
+        cameraAnim = null;
+        isFlyThrough = true;
+        flyThroughStart = performance.now();
+        document.getElementById('flythrough-hud').classList.remove('hidden');
+        document.getElementById('text-flythrough').textContent = 'Stop Tour';
+      }
+    }
+
+    function stopFlyThrough() {
+      isFlyThrough = false;
+      document.getElementById('flythrough-hud').classList.add('hidden');
+      document.getElementById('text-flythrough').textContent = 'Fly-Through';
+    }
+
+    function updateFlyThrough(nowMs) {
+      if (!isFlyThrough) return;
+      const elapsedSec = (nowMs - flyThroughStart) / 1000;
+      const totalDuration = FLYTHROUGH_WAYPOINTS[FLYTHROUGH_WAYPOINTS.length - 1].t;
+      if (elapsedSec >= totalDuration) {
+        stopFlyThrough();
+        return;
+      }
+
+      let idx = 0;
+      for (let i = 0; i < FLYTHROUGH_WAYPOINTS.length - 1; i++) {
+        if (elapsedSec >= FLYTHROUGH_WAYPOINTS[i].t && elapsedSec < FLYTHROUGH_WAYPOINTS[i + 1].t) {
+          idx = i;
+          break;
+        }
+      }
+
+      const wpA = FLYTHROUGH_WAYPOINTS[idx];
+      const wpB = FLYTHROUGH_WAYPOINTS[idx + 1];
+      const localT = (elapsedSec - wpA.t) / (wpB.t - wpA.t);
+      const smoothT = localT * localT * (3 - 2 * localT);
+
+      camera.position.lerpVectors(new THREE.Vector3(...wpA.pos), new THREE.Vector3(...wpB.pos), smoothT);
+      controls.target.lerpVectors(new THREE.Vector3(...wpA.target), new THREE.Vector3(...wpB.target), smoothT);
+      controls.update();
+
+      document.getElementById('flythrough-title').textContent = wpA.title;
+      document.getElementById('flythrough-sub').textContent = wpA.sub;
+    }
+
+    // ----------------------------------------------------------------------------
+    // 10. UI INITIALIZATION, EQUIPMENT SEARCH & PROJECTED TAG LABELS
+    // ----------------------------------------------------------------------------
+    const labelElements = {};
+    let activeZoneFilter = 0;
+
+    function initUI() {
+      const streamContainer = document.getElementById('stream-toggles-list');
+      STREAM_DEFINITIONS.forEach(s => {
+        const row = document.createElement('label');
+        row.className = 'flex items-center justify-between py-1 px-1.5 rounded hover:bg-slate-800/75 cursor-pointer transition';
+        row.innerHTML = `
+          <span class="flex items-center gap-2 text-[11px] text-slate-200">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color}; box-shadow: 0 0 6px ${s.color}"></span>
+            <span>${s.name}</span>
+          </span>
+          <input type="checkbox" checked data-stream="${s.id}" onchange="toggleStream('${s.id}', this.checked)" class="accent-sky-500 rounded cursor-pointer" />
+        `;
+        streamContainer.appendChild(row);
+      });
+
+      const labelsLayer = document.getElementById('labels-layer');
+      Object.values(EQUIPMENT_DATA).forEach(d => {
+        const lbl = document.createElement('div');
+        lbl.className = `equip-label zone-${d.zoneNum}`;
+        lbl.dataset.tag = d.tag;
+        lbl.textContent = d.tag;
+        lbl.title = `${d.tag}: ${d.name}`;
+        lbl.onclick = (e) => {
+          e.stopPropagation();
+          selectEquipmentByTag(d.tag, true);
+        };
+        labelsLayer.appendChild(lbl);
+        labelElements[d.tag] = lbl;
+      });
+
+      filterEquipmentDirectory();
+    }
+
+    function switchLeftTab(tab) {
+      const scadaDiv = document.getElementById('left-tab-scada');
+      const equipDiv = document.getElementById('left-tab-equip');
+      const btnScada = document.getElementById('tab-btn-scada');
+      const btnEquip = document.getElementById('tab-btn-equip');
+
+      if (tab === 'scada') {
+        scadaDiv.classList.remove('hidden');
+        equipDiv.classList.add('hidden');
+        btnScada.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-sky-600/35 text-sky-200 border border-sky-500/50 transition';
+        btnEquip.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition';
+      } else {
+        scadaDiv.classList.add('hidden');
+        equipDiv.classList.remove('hidden');
+        btnEquip.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-sky-600/35 text-sky-200 border border-sky-500/50 transition';
+        btnScada.className = 'px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition';
+      }
+    }
+
+    function setZoneFilter(zNum) {
+      activeZoneFilter = zNum;
+      [0, 1, 2, 3].forEach(i => {
+        const btn = document.getElementById(`zf-${i}`);
+        btn.className = i === zNum
+          ? 'py-1 rounded bg-sky-600/40 text-sky-100 border border-sky-400 font-semibold'
+          : 'py-1 rounded bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700';
+      });
+      filterEquipmentDirectory();
+    }
+
+    function filterEquipmentDirectory() {
+      const q = (document.getElementById('equip-search-input').value || '').toLowerCase().trim();
+      const listEl = document.getElementById('equip-directory-list');
+      listEl.innerHTML = '';
+
+      Object.values(EQUIPMENT_DATA)
+        .filter(d => (activeZoneFilter === 0 || d.zoneNum === activeZoneFilter))
+        .filter(d => !q || d.tag.toLowerCase().includes(q) || d.name.toLowerCase().includes(q) || d.func.toLowerCase().includes(q))
+        .forEach(d => {
+          const badgeColor = d.zoneNum === 1 ? 'text-amber-300 border-amber-500/40' : d.zoneNum === 2 ? 'text-blue-300 border-blue-500/40' : 'text-emerald-300 border-emerald-500/40';
+          const card = document.createElement('div');
+          card.className = 'p-2 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700/80 hover:border-sky-500/50 cursor-pointer transition';
+          card.onclick = () => selectEquipmentByTag(d.tag, true);
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="font-mono-tech font-bold text-white">${d.tag}</span>
+              <span class="text-[9px] font-mono-tech px-1.5 py-0.2 rounded border ${badgeColor}">ZONE ${d.zoneNum}</span>
+            </div>
+            <div class="text-[11px] text-slate-300 mt-0.5 truncate">${d.name}</div>
+            <div class="text-[10px] font-mono-tech text-slate-400 mt-0.5 truncate">${d.temp} | ${d.press}</div>
+          `;
+          listEl.appendChild(card);
+        });
+    }
+
+    function updateProjectedLabels() {
+      const labelsLayer = document.getElementById('labels-layer');
+      if (!showLabels) {
+        labelsLayer.style.display = 'none';
+        return;
+      }
+      labelsLayer.style.display = 'block';
+
+      const tempV = new THREE.Vector3();
+      Object.values(EQUIPMENT_DATA).forEach(d => {
+        const el = labelElements[d.tag];
+        if (!el) return;
+
+        if (isolatedTag && isolatedTag !== d.tag) {
+          el.style.display = 'none';
+          return;
+        }
+
+        tempV.set(
+          d.pos[0] + d.labelOffset[0],
+          d.pos[1] + d.labelOffset[1],
+          d.pos[2] + d.labelOffset[2]
+        );
+        tempV.project(camera);
+
+        if (tempV.z > 1) {
+          el.style.display = 'none';
+          return;
+        }
+
+        const x = (tempV.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-tempV.y * 0.5 + 0.5) * window.innerHeight;
+        el.style.display = 'block';
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+      });
+    }
+
+    function toggleStream(streamId, isChecked) {
+      const s = STREAM_DEFINITIONS.find(st => st.id === streamId);
+      if (s) s.active = isChecked;
+    }
+
+    function setAllStreams(state) {
+      STREAM_DEFINITIONS.forEach(s => (s.active = state));
+      document.querySelectorAll('#stream-toggles-list input[type="checkbox"]').forEach(cb => (cb.checked = state));
+    }
+
+    function toggleLabels() {
+      showLabels = !showLabels;
+      document.getElementById('dot-labels').className = `w-2 h-2 rounded-full ${showLabels ? 'bg-sky-400' : 'bg-slate-600'}`;
+    }
+
+    function togglePipelines() {
+      showPiping = !showPiping;
+      if (!isolatedTag) pipingGroup.visible = showPiping;
+      document.getElementById('dot-pipes').className = `w-2 h-2 rounded-full ${showPiping ? 'bg-sky-400' : 'bg-slate-600'}`;
+    }
+
+    function toggleDayNight() {
+      isDayMode = !isDayMode;
+      generateProceduralEnvironmentMap(isDayMode);
+      if (isDayMode) {
+        sunLight.intensity = 1.45;
+        hemiLight.intensity = 0.55;
+        ambientLight.intensity = 0.35;
+        nightLights.forEach(l => (l.intensity = 0));
+        document.getElementById('icon-lighting').textContent = '☀️';
+        document.getElementById('text-lighting').textContent = 'Day';
+      } else {
+        sunLight.intensity = 0.14;
+        hemiLight.intensity = 0.16;
+        ambientLight.intensity = 0.14;
+        nightLights.forEach(l => (l.intensity = 2.1));
+        document.getElementById('icon-lighting').textContent = '🌙';
+        document.getElementById('text-lighting').textContent = 'Night';
+      }
+    }
+
+    function toggleSimulation() {
+      isSimRunning = !isSimRunning;
+      const dot = document.getElementById('sim-status-dot');
+      const txt = document.getElementById('sim-status-text');
+      const icon = document.getElementById('icon-sim');
+      const btnTxt = document.getElementById('text-sim');
+
+      if (isSimRunning) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 pulse-dot';
+        txt.textContent = 'DEMO SIM ACTIVE';
+        txt.className = 'font-mono-tech text-emerald-300 font-semibold';
+        icon.textContent = '⏸';
+        btnTxt.textContent = 'Flow ON';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        txt.textContent = 'DEMO SIM PAUSED';
+        txt.className = 'font-mono-tech text-amber-300 font-semibold';
+        icon.textContent = '▶';
+        btnTxt.textContent = 'Flow OFF';
+      }
+    }
+
+    function toggleLeftPanel() {
+      const panel = document.getElementById('left-dashboard');
+      const openBtn = document.getElementById('btn-open-left');
+      const isHidden = panel.classList.contains('-translate-x-[115%]');
+      if (isHidden) {
+        panel.classList.remove('-translate-x-[115%]');
+        openBtn.classList.add('hidden');
+      } else {
+        panel.classList.add('-translate-x-[115%]');
+        openBtn.classList.remove('hidden');
+      }
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById('toast-banner');
+      banner.textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(banner._timer);
+      banner._timer = setTimeout(() => banner.classList.add('hidden'), 3200);
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {
+          showToast('Full-screen mode blocked by browser sandbox permissions.');
+        });
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // ----------------------------------------------------------------------------
+    // 11. MAIN ANIMATION LOOP
+    // ----------------------------------------------------------------------------
+    let lastTime = performance.now();
+    let telemetryTimer = 0;
+
+    function animate(now = performance.now()) {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      if (cameraAnim) {
+        cameraAnim.elapsed += dt;
+        const p = Math.min(cameraAnim.elapsed / cameraAnim.duration, 1);
+        const ease = 1 - Math.pow(1 - p, 3);
+        camera.position.lerpVectors(cameraAnim.startPos, cameraAnim.endPos, ease);
+        controls.target.lerpVectors(cameraAnim.startTarget, cameraAnim.endTarget, ease);
+        if (p >= 1) cameraAnim = null;
+      }
+
+      updateFlyThrough(now);
+
+      // Animate rotating equipment & beacons
+      if (isSimRunning) {
+        coolingFanBlades.forEach(f => (f.rotation.y += dt * 7.5));
+        agitatorShafts.forEach(a => (a.rotation.y += dt * 2.4));
+      }
+      beaconMeshes.forEach(b => {
+        b.material.emissiveIntensity = 0.5 + 1.2 * Math.abs(Math.sin(now * 0.004));
+      });
+
+      // Animate process stream particles
+      const activeMap = {};
+      STREAM_DEFINITIONS.forEach(s => (activeMap[s.id] = s.active));
+
+      for (let i = 0; i < flowParticles.length; i++) {
+        const fp = flowParticles[i];
+        const visible = !isolatedTag && Boolean(activeMap[fp.streamId]);
+        fp.mesh.visible = visible;
+        if (!visible) continue;
+
+        if (isSimRunning) {
+          fp.t = (fp.t + fp.speed * dt) % 1;
+        }
+        const pt = fp.curve.getPointAt(fp.t);
+        if (pt) fp.mesh.position.copy(pt);
+      }
+
+      if (selectionRing && selectionRing.visible) {
+        selectionRing.material.opacity = 0.55 + 0.35 * Math.sin(now * 0.005);
+      }
+
+      if (isSimRunning) {
+        telemetryTimer += dt;
+        if (telemetryTimer > 1.2) {
+          telemetryTimer = 0;
+          document.getElementById('sim-r101-t').textContent = (330 + Math.sin(now * 0.001) * 4.2).toFixed(1);
+          document.getElementById('sim-r101-p').textContent = (80.0 + Math.cos(now * 0.0008) * 1.8).toFixed(1);
+          document.getElementById('sim-r102-t').textContent = (350 + Math.cos(now * 0.0011) * 4.5).toFixed(1);
+          document.getElementById('sim-r102-p').textContent = (78.5 + Math.sin(now * 0.0009) * 1.6).toFixed(1);
+          document.getElementById('sim-v101-t').textContent = (49.0 + Math.sin(now * 0.0013) * 1.5).toFixed(1);
+          document.getElementById('sim-v101-p').textContent = (77.5 + Math.cos(now * 0.0009) * 1.5).toFixed(1);
+          document.getElementById('sim-c201-p').textContent = (35.0 + Math.sin(now * 0.0015) * 2.1).toFixed(1);
+        }
+      }
+
+      controls.update();
+      updateProjectedLabels();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      initScene();
+      animate();
+    };
+  </script>
+</body>
+</html>
