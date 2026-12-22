@@ -25,6 +25,15 @@
     .calc-input { display:block; width:100%; margin-top:4px; padding:7px 8px; border-radius:7px; background:#020617; color:#e2e8f0; border:1px solid #475569; font:11px 'JetBrains Mono',monospace; }
     .calc-input:focus { outline:none; border-color:#38bdf8; box-shadow:0 0 0 1px #38bdf8; }
     #left-tab-calc label { color:#cbd5e1; font-size:10px; }
+    .hdo-molecule { transform-box: fill-box; transform-origin: center; transition: transform 1.2s ease, opacity .8s ease; }
+    .hdo-stage.is-adsorbed #hdo-feed-molecule { transform: translateY(75px) scale(.88); }
+    .hdo-stage.is-activated #hdo-hydrogen { transform: translate(-12px,55px); }
+    .hdo-stage.is-cleaved #hdo-feed-molecule { transform: translate(-18px,65px) scale(.82); opacity:.35; }
+    .hdo-stage.is-products #hdo-feed-molecule, .hdo-stage.is-desorbed #hdo-feed-molecule { opacity:0; }
+    .hdo-stage.is-products #hdo-products, .hdo-stage.is-desorbed #hdo-products { opacity:1; transition:opacity .8s ease; }
+    .hdo-stage.is-desorbed #hdo-products { transform:translateY(-28px); transition:all 1s ease; }
+    .hdo-stage.is-adsorbed #hdo-active-sites, .hdo-stage.is-activated #hdo-active-sites, .hdo-stage.is-cleaved #hdo-active-sites, .hdo-stage.is-products #hdo-active-sites, .hdo-stage.is-desorbed #hdo-active-sites { opacity:1; transition:opacity .5s ease; }
+    .hdo-stage.is-cleaved #hdo-arrow, .hdo-stage.is-products #hdo-arrow { opacity:1; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
@@ -217,6 +226,7 @@
         <button id="tab-btn-streams" onclick="switchLeftTab('streams')" class="px-2 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition">Streams (12)</button>
         <button id="tab-btn-audit" onclick="switchLeftTab('audit')" class="px-2 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition">PFD &amp; Balance</button>
         <button id="tab-btn-calc" onclick="switchLeftTab('calc')" class="px-2 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition">Calculations</button>
+        <button id="tab-btn-reaction" onclick="switchLeftTab('reaction')" class="px-2 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition">HDO Animation</button>
         <button id="tab-btn-gas" onclick="switchLeftTab('gas')" class="px-2 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition">Gas System</button>
         <button id="tab-btn-equip" onclick="switchLeftTab('equip')" class="px-2 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition">Units (23)</button>
       </div>
@@ -536,6 +546,66 @@
       <div id="calc-results" class="p-3 rounded-lg bg-slate-950 border border-slate-700 space-y-2"><b class="text-slate-200">Calculated results will appear here</b><p class="text-slate-400">Enter required values and select Calculate all balances.</p></div>
       <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700 space-y-1.5"><b class="text-sky-300 uppercase">Formula register</b><div class="text-[10px] text-slate-300 space-y-1 font-mono-tech"><div>Q_feed = ṁ_feed / ρ</div><div>V_cat = Q_liquid / LHSV</div><div>n_O-pair = ṁ_feed × w_O / 32</div><div>n_H₂ = n_O-pair × stoich × X × S_HDO</div><div>ṁ_H₂ = n_H₂ × 2.016</div><div>ṁ_H₂O = n_O-pair × 2 × X × S_HDO × 18.015</div><div>Mass closure (%) = (ṁ_in − ṁ_out) / ṁ_in × 100</div><div>Q_sensible = ṁ × Cp × (T_out − T_in) / 3600</div><div>Q_reaction = ṁ × ΔH_r / 3600</div><div>P_pump = ρgQH / η</div><div>P_comp,is = [k/(k−1)]·ZRT·ṅ·[(P₂/P₁)^((k−1)/k)−1] / η</div></div></div>
       <button onclick="exportCarbononeCalcCSV()" class="w-full rounded-lg bg-sky-800 hover:bg-sky-700 border border-sky-500/40 text-sky-100 font-bold py-2">↓ Export calculation results (CSV)</button>
+    </div>
+
+    <!-- TAB: STEP-BY-STEP HDO CHEMICAL REACTION ANIMATION -->
+    <div id="left-tab-reaction" class="hidden flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+      <div class="rounded-xl border border-cyan-500/40 bg-gradient-to-br from-slate-900 via-blue-950/50 to-slate-950 p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2"><div><div class="text-[10px] uppercase tracking-[.18em] text-cyan-300 font-bold">CarbonONE · R-101</div><div class="text-base font-bold text-white">HDO reaction animation</div></div><span class="text-[9px] px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-400/30">HDO PREFERRED</span></div>
+        <p class="text-[10px] text-slate-300">Step-by-step conceptual surface mechanism for a fatty-acid model compound. The animation is explanatory, not an atomistic simulation.</p>
+      </div>
+      <div class="rounded-xl border border-slate-700 bg-slate-950 p-2.5 space-y-2">
+        <div class="flex items-center justify-between"><b class="text-sky-200">Catalyst surface · CoMoS / γ-Al₂O₃</b><span id="hdo-step-count" class="font-mono-tech text-[10px] text-cyan-300">STEP 1 / 6</span></div>
+        <div class="hdo-stage relative overflow-hidden rounded-lg border border-slate-700 bg-[#061426] p-2">
+          <svg viewBox="0 0 620 260" role="img" aria-label="Conceptual HDO catalyst surface and reacting molecules" class="w-full h-auto">
+            <defs>
+              <linearGradient id="hdoBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b2542"/><stop offset="1" stop-color="#06101f"/></linearGradient>
+              <linearGradient id="hdoMetal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#facc15"/><stop offset="1" stop-color="#a16207"/></linearGradient>
+              <filter id="hdoGlow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            <rect width="620" height="260" rx="12" fill="url(#hdoBg)"/>
+            <g opacity=".95" id="hdo-surface">
+              <path d="M15 211 Q80 180 145 211 T275 211 T405 211 T605 211 L605 260 L15 260Z" fill="#183d68" stroke="#3674a9" stroke-width="2"/>
+              <g fill="#315f91" stroke="#7aa6d4" stroke-width="1.5"><circle cx="35" cy="222" r="22"/><circle cx="78" cy="224" r="22"/><circle cx="121" cy="222" r="22"/><circle cx="164" cy="225" r="22"/><circle cx="207" cy="221" r="22"/><circle cx="250" cy="225" r="22"/><circle cx="293" cy="221" r="22"/><circle cx="336" cy="225" r="22"/><circle cx="379" cy="221" r="22"/><circle cx="422" cy="225" r="22"/><circle cx="465" cy="221" r="22"/><circle cx="508" cy="225" r="22"/><circle cx="551" cy="221" r="22"/><circle cx="594" cy="225" r="22"/></g>
+              <g fill="url(#hdoMetal)" stroke="#fde68a" stroke-width="1.2"><circle cx="100" cy="205" r="9"/><circle cx="185" cy="205" r="9"/><circle cx="270" cy="205" r="9"/><circle cx="355" cy="205" r="9"/><circle cx="440" cy="205" r="9"/><circle cx="525" cy="205" r="9"/></g>
+            </g>
+            <g id="hdo-feed-molecule" class="hdo-molecule">
+              <path d="M120 94 L158 82 L196 94 L234 82 L272 94 L310 82 L348 94 L386 82" fill="none" stroke="#d1d5db" stroke-width="5" stroke-linecap="round"/>
+              <g fill="#e5e7eb" stroke="#94a3b8" stroke-width="1"><circle cx="120" cy="94" r="8"/><circle cx="158" cy="82" r="8"/><circle cx="196" cy="94" r="8"/><circle cx="234" cy="82" r="8"/><circle cx="272" cy="94" r="8"/><circle cx="310" cy="82" r="8"/><circle cx="348" cy="94" r="8"/><circle cx="386" cy="82" r="8"/></g>
+              <g fill="#ef4444" stroke="#fecaca" stroke-width="1.5"><circle cx="407" cy="78" r="10"/><circle cx="423" cy="94" r="8"/></g>
+              <text x="120" y="130" fill="#dbeafe" font-size="13">Fatty-acid model · stearic acid</text>
+            </g>
+            <g id="hdo-hydrogen" class="hdo-molecule" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2"><circle cx="480" cy="65" r="9"/><circle cx="500" cy="65" r="9"/><path d="M489 65h2" stroke="#075985" stroke-width="3"/><circle cx="535" cy="95" r="9"/><circle cx="555" cy="95" r="9"/><path d="M544 95h2" stroke="#075985" stroke-width="3"/></g>
+            <g id="hdo-active-sites" opacity="0"><circle cx="270" cy="193" r="28" fill="#22d3ee" opacity=".18" filter="url(#hdoGlow)"/><circle cx="270" cy="193" r="10" fill="#facc15"/><text x="292" y="185" fill="#fde68a" font-size="12">CoMoS active site</text></g>
+            <g id="hdo-products" opacity="0">
+              <path d="M130 93 L168 81 L206 93 L244 81 L282 93 L320 81 L358 93 L396 81" fill="none" stroke="#e5e7eb" stroke-width="5" stroke-linecap="round"/>
+              <g fill="#e5e7eb"><circle cx="130" cy="93" r="7"/><circle cx="168" cy="81" r="7"/><circle cx="206" cy="93" r="7"/><circle cx="244" cy="81" r="7"/><circle cx="282" cy="93" r="7"/><circle cx="320" cy="81" r="7"/><circle cx="358" cy="93" r="7"/><circle cx="396" cy="81" r="7"/></g>
+              <g fill="#ef4444" stroke="#fecaca" stroke-width="1.5"><circle cx="470" cy="80" r="9"/><circle cx="484" cy="92" r="7"/><circle cx="530" cy="112" r="9"/><circle cx="544" cy="124" r="7"/></g>
+              <text x="145" y="130" fill="#dbeafe" font-size="13">n-Octadecane (C₁₈H₃₈)</text><text x="462" y="151" fill="#fecaca" font-size="13">H₂O</text>
+            </g>
+            <path id="hdo-arrow" d="M430 145 Q455 170 430 190" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-dasharray="8 7" opacity="0"><animate attributeName="stroke-dashoffset" from="0" to="-30" dur="1s" repeatCount="indefinite"/></path>
+            <text x="18" y="24" fill="#67e8f9" font-size="12" font-weight="700">CONCEPTUAL CATALYST-SURFACE VIEW</text>
+            <text x="18" y="246" fill="#bfdbfe" font-size="11">Blue = support surface · Gold = promoted sulfide active-site illustration</text>
+          </svg>
+        </div>
+        <div class="space-y-1"><div class="flex justify-between text-[10px] text-slate-400"><span id="hdo-step-title" class="font-bold text-white">1 · Feed molecules approach catalyst</span><span id="hdo-progress-label">0%</span></div><div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div id="hdo-progress" class="h-full rounded-full bg-gradient-to-r from-cyan-500 to-emerald-400" style="width:0%"></div></div><p id="hdo-step-description" class="text-[10px] text-slate-300 leading-relaxed">The fatty-acid portion of the lipid feed and hydrogen enter the HDO reactor and approach the catalyst surface.</p></div>
+        <div class="flex flex-wrap gap-1.5"><button id="hdo-play" onclick="hdoPlayToggle()" class="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white font-bold">▶ Play</button><button onclick="hdoStep(-1)" class="px-2.5 py-1.5 rounded bg-slate-800 border border-slate-600">← Back</button><button onclick="hdoStep(1)" class="px-2.5 py-1.5 rounded bg-slate-800 border border-slate-600">Next →</button><button onclick="hdoReset()" class="px-2.5 py-1.5 rounded bg-slate-800 border border-slate-600">↺ Reset</button><label class="ml-auto text-[10px] text-slate-300 flex items-center gap-1">Speed <select id="hdo-speed" class="bg-slate-900 border border-slate-600 rounded px-1 py-1"><option value="1">1×</option><option value="0.7">0.7× slow</option><option value="1.5">1.5×</option></select></label></div>
+      </div>
+      <div class="rounded-xl border border-emerald-500/30 bg-emerald-950/15 p-3 space-y-2">
+        <div class="font-bold text-emerald-200">Balanced model reaction · Stearic acid</div>
+        <div class="font-mono-tech text-center text-[11px] leading-6 text-white">C₁₇H₃₅COOH + 3 H₂<br><span class="text-cyan-300">CoMoS / γ-Al₂O₃</span> → C₁₈H₃₈ + 2 H₂O</div>
+        <p class="text-[10px] text-slate-300">Stearic acid is a C18 saturated fatty-acid model compound. This ideal HDO equation retains all 18 carbon atoms in n-octadecane and removes both oxygen atoms as water.</p>
+      </div>
+      <div class="rounded-xl border border-slate-700 bg-slate-900/80 p-3 space-y-2">
+        <div class="font-bold text-sky-200">Illustrative triglyceride stoichiometry · Tristearin</div>
+        <div class="font-mono-tech text-center text-[10px] leading-6 text-white">C₅₇H₁₁₀O₆ + 12 H₂<br><span class="text-cyan-300">CoMoS / γ-Al₂O₃</span> → 3 C₁₈H₃₈ + C₃H₈ + 6 H₂O</div>
+        <p class="text-[10px] text-slate-400">Balanced idealised equation: three C18 paraffins, propane from the glycerol backbone, and six water molecules. Real bacterial TAG contains mixed fatty acids and unsaturation, so actual H₂ demand and products require feed-specific characterisation.</p>
+      </div>
+      <div class="rounded-xl border border-amber-500/30 bg-amber-950/15 p-3 space-y-1.5">
+        <b class="text-amber-200">Mechanism & engineering caution</b>
+        <p class="text-[10px] text-slate-300">The catalyst promotes a sequence of adsorption, hydrogen activation, hydrogenation / C–O bond cleavage, water formation and product desorption. This is a simplified mechanistic description; the exact surface intermediates depend on catalyst state and feed.</p>
+        <p class="text-[10px] text-amber-200">HDO preference does not prove zero CO₂ or CO. Decarboxylation and decarbonylation can remain as side pathways. Confirm selectivity by analysing reactor outlet gas and closing the carbon balance.</p>
+      </div>
     </div>
 
     <!-- TAB 4: GAS RECOVERY, TREATMENT & EMISSION ROUTING (CONCEPTUAL) -->
@@ -3320,8 +3390,32 @@
       filterEquipmentDirectory();
     }
 
+    const HDO_STEPS = [
+      {title:'1 · Feed molecules approach catalyst',desc:'The fatty-acid portion of the lipid feed and hydrogen enter R-101 and approach the CoMoS active phase supported on γ-Al₂O₃.',progress:0,cls:''},
+      {title:'2 · Adsorption at active sites',desc:'The fatty-acid molecule adsorbs at a catalyst surface site. Adsorption geometry and active sites depend on catalyst preparation and operating conditions.',progress:20,cls:'is-adsorbed'},
+      {title:'3 · Hydrogen activation',desc:'Hydrogen is activated on the sulfided catalyst surface. Surface hydrogen species participate in hydrogenation and oxygen-removal steps.',progress:40,cls:'is-activated'},
+      {title:'4 · Hydrogenation and C–O bond cleavage',desc:'Hydrogen-assisted reactions convert the oxygen-containing functionality. The simplified HDO route retains the carbon chain and removes oxygen as water.',progress:60,cls:'is-cleaved'},
+      {title:'5 · Hydrocarbon and water formation',desc:'For the stearic-acid model, the balanced overall products are n-octadecane (C₁₈H₃₈) and two water molecules (2 H₂O).',progress:80,cls:'is-products'},
+      {title:'6 · Product desorption',desc:'Hydrocarbon and water leave the catalyst surface with the reactor effluent. Downstream cooling and separation recover hydrocarbon and aqueous phases.',progress:100,cls:'is-desorbed'}
+    ];
+    let hdoIndex = 0, hdoTimer = null;
+    function renderHdoStep(){
+      const stage=document.querySelector('.hdo-stage'); if(!stage) return;
+      stage.className='hdo-stage relative overflow-hidden rounded-lg border border-slate-700 bg-[#061426] p-2 '+(HDO_STEPS[hdoIndex].cls||'');
+      const d=HDO_STEPS[hdoIndex];
+      document.getElementById('hdo-step-count').textContent=`STEP ${hdoIndex+1} / ${HDO_STEPS.length}`;
+      document.getElementById('hdo-step-title').textContent=d.title;
+      document.getElementById('hdo-step-description').textContent=d.desc;
+      document.getElementById('hdo-progress').style.width=d.progress+'%';
+      document.getElementById('hdo-progress-label').textContent=d.progress+'%';
+    }
+    function hdoStep(delta){ hdoPause(); hdoIndex=Math.max(0,Math.min(HDO_STEPS.length-1,hdoIndex+delta)); renderHdoStep(); }
+    function hdoPlayToggle(){ if(hdoTimer){hdoPause();return;} if(hdoIndex===HDO_STEPS.length-1) hdoIndex=0; document.getElementById('hdo-play').textContent='Ⅱ Pause'; const tick=()=>{ if(hdoIndex>=HDO_STEPS.length-1){hdoPause();return;} hdoIndex++;renderHdoStep();hdoTimer=setTimeout(tick,2200/Number(document.getElementById('hdo-speed').value||1)); }; renderHdoStep(); hdoTimer=setTimeout(tick,2200/Number(document.getElementById('hdo-speed').value||1)); }
+    function hdoPause(){ if(hdoTimer){clearTimeout(hdoTimer);hdoTimer=null;} const b=document.getElementById('hdo-play');if(b)b.textContent='▶ Play'; }
+    function hdoReset(){ hdoPause();hdoIndex=0;renderHdoStep(); }
+
     function switchLeftTab(tab) {
-      const tabs = ['scada', 'streams', 'audit', 'calc', 'gas', 'equip'];
+      const tabs = ['scada', 'streams', 'audit', 'calc', 'reaction', 'gas', 'equip'];
       tabs.forEach(t => {
         const pane = document.getElementById(`left-tab-${t}`);
         const btn = document.getElementById(`tab-btn-${t}`);
@@ -3819,6 +3913,8 @@
 
 <button id="open-document-centre" style="position:fixed;right:18px;bottom:18px;z-index:79;padding:11px 15px;border-radius:10px;background:#0b2536;border:1px solid #38bdf8;color:#e0f2fe;font:700 12px Inter,sans-serif;box-shadow:0 8px 28px #0008;cursor:pointer">▤ Documents & Exports</button>
 <section id="carbonone-export-centre" style="display:none;position:fixed;right:18px;bottom:64px;z-index:80;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 100px);overflow:auto;background:rgba(8,15,29,.97);border:1px solid #334155;border-radius:14px;padding:14px;box-shadow:0 18px 55px #0009;color:#e2e8f0;backdrop-filter:blur(12px)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div><div style="font:700 11px Inter,sans-serif;letter-spacing:.14em;color:#38bdf8">CARBONONE DOCUMENT CENTRE</div><div style="font:600 16px Inter,sans-serif;margin-top:3px">Download project files</div></div><button id="minimise-document-centre" aria-label="Minimise document centre" title="Minimise" style="padding:5px 9px;border-radius:7px;background:#1e293b;border:1px solid #475569;color:#e2e8f0;cursor:pointer">— Minimise</button></div><div id="document-centre-content" style="display:grid;gap:7px"><button id="export-report" style="text-align:left;padding:10px 12px;border-radius:9px;background:#123b32;border:1px solid #1d806b;color:#d1fae5;cursor:pointer"><b>↓ Technical Report (Word DOC)</b><div style="font-size:10px;color:#a7f3d0;margin-top:2px">Microsoft Word document · equipment, process basis & streams</div></button><button id="export-pfd" style="text-align:left;padding:10px 12px;border-radius:9px;background:#172d4a;border:1px solid #32639b;color:#dbeafe;cursor:pointer"><b>↓ AutoCAD PFD (DXF)</b><div style="font-size:10px;color:#bfdbfe;margin-top:2px">Editable schematic · AutoCAD-compatible</div></button><button id="export-calcs" style="text-align:left;padding:10px 12px;border-radius:9px;background:#3a2b13;border:1px solid #926b2d;color:#fef3c7;cursor:pointer"><b>↓ Calculation Register (CSV)</b><div style="font-size:10px;color:#fde68a;margin-top:2px">Equations, required inputs & data gaps · Excel-ready</div></button></div><div id="export-feedback" style="font:10px Inter,sans-serif;color:#94a3b8;margin-top:8px">Generated from current project registries. Missing inputs remain marked.</div></section>
-<script>(function(){const panel=document.getElementById('carbonone-export-centre'),open=document.getElementById('open-document-centre'),min=document.getElementById('minimise-document-centre');if(open&&panel)open.addEventListener('click',()=>{panel.style.display=panel.style.display==='none'?'block':'none';});if(min&&panel)min.addEventListener('click',()=>{panel.style.display='none';});})();</script>
+<script>(function(){const panel=document.getElementById('carbonone-export-centre'),open=document.getElementById('open-document-centre'),min=document.getElementById('minimise-document-centre');if(open&&panel)open.addEventListener('click',()=>{panel.style.display=panel.style.display==='none'?'block':'none';});if(min&&panel)min.addEventListener('click',()=>{panel.style.display='none';});})();
+    document.addEventListener('DOMContentLoaded', () => { renderHdoStep(); });
+</script>
 </body>
 </html>
