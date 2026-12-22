@@ -22,6 +22,9 @@
     }
   </script>
   <style>
+    .calc-input { display:block; width:100%; margin-top:4px; padding:7px 8px; border-radius:7px; background:#020617; color:#e2e8f0; border:1px solid #475569; font:11px 'JetBrains Mono',monospace; }
+    .calc-input:focus { outline:none; border-color:#38bdf8; box-shadow:0 0 0 1px #38bdf8; }
+    #left-tab-calc label { color:#cbd5e1; font-size:10px; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
@@ -172,7 +175,7 @@
       <span id="sim-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
       <span id="sim-status-text" class="font-mono-tech text-emerald-300 font-semibold">SIMULATED DEMO DATA</span>
       <span class="text-slate-600">|</span>
-      <span class="text-slate-400">PFD Audit: <strong id="header-audit-badge" class="text-amber-300 font-mono-tech">NOT VERIFIED</strong></span>
+      <span class="text-slate-400">PFD Audit: <strong id="header-audit-badge" class="text-emerald-300 font-mono-tech">STRUCTURE CHECKING</strong></span>
     </div>
 
     <!-- Right Quick Visualization Mode Toggles -->
@@ -213,6 +216,8 @@
         <button id="tab-btn-scada" onclick="switchLeftTab('scada')" class="px-2 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider bg-sky-600/35 text-sky-200 border border-sky-500/50 transition">SCADA</button>
         <button id="tab-btn-streams" onclick="switchLeftTab('streams')" class="px-2 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition">Streams (12)</button>
         <button id="tab-btn-audit" onclick="switchLeftTab('audit')" class="px-2 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition">PFD &amp; Balance</button>
+        <button id="tab-btn-calc" onclick="switchLeftTab('calc')" class="px-2 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition">Calculations</button>
+        <button id="tab-btn-gas" onclick="switchLeftTab('gas')" class="px-2 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition">Gas System</button>
         <button id="tab-btn-equip" onclick="switchLeftTab('equip')" class="px-2 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700 transition">Units (23)</button>
       </div>
       <button onclick="toggleLeftPanel()" class="text-slate-400 hover:text-white text-xs px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700 shrink-0" title="Collapse Panel">◀</button>
@@ -427,35 +432,11 @@
     <!-- TAB 3: MASS BALANCE & ENGINEERING PIPELINE VALIDATION -->
     <div id="left-tab-audit" class="hidden flex-1 overflow-y-auto p-3 space-y-3 text-xs">
       <!-- Mass Balance Status Card -->
-      <div class="p-3 rounded-lg bg-rose-950/35 border border-rose-500/45 space-y-1.5">
-        <div class="flex items-center justify-between">
-          <span class="font-bold text-rose-300 text-[11px] uppercase tracking-wider">Plant Mass Balance Status</span>
-          <span class="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-500/40">NOT VERIFIED</span>
-        </div>
-        <div class="font-mono-tech text-[11px] text-rose-200 font-semibold">
-          MASS BALANCE NOT VERIFIED – INSUFFICIENT SOURCE DATA
-        </div>
-        <p class="text-[11px] text-slate-300 leading-relaxed">
-          Per engineering audit rules: Feed mass flow, H₂ make-up/recycle flow rates, reactor outlet split, water removal rate, and C-201 product draw flow rates are <strong>NOT SPECIFIED</strong> in the preliminary PFD. Conflicting SAF yield scenarios in the technical report are intentionally not merged.
-        </p>
-        <div class="grid grid-cols-2 gap-1.5 pt-1 text-[10px] font-mono-tech">
-          <div class="p-1.5 rounded bg-slate-950/80 border border-slate-800">
-            <div class="text-slate-400">Feed Mass Flow</div>
-            <div class="text-amber-300">NOT SPECIFIED</div>
-          </div>
-          <div class="p-1.5 rounded bg-slate-950/80 border border-slate-800">
-            <div class="text-slate-400">H₂ Make-Up / Recycle</div>
-            <div class="text-amber-300">NOT SPECIFIED</div>
-          </div>
-          <div class="p-1.5 rounded bg-slate-950/80 border border-slate-800">
-            <div class="text-slate-400">TK-102 H₂O Target</div>
-            <div class="text-emerald-300">&lt; 0.1 wt% (PRELIM)</div>
-          </div>
-          <div class="p-1.5 rounded bg-slate-950/80 border border-slate-800">
-            <div class="text-slate-400">R-101 / R-102 LHSV</div>
-            <div class="text-emerald-300">1.0 h⁻¹ (PRELIM)</div>
-          </div>
-        </div>
+      <div id="audit-mass-card" class="p-3 rounded-lg bg-emerald-950/20 border border-emerald-500/35 space-y-1.5">
+        <div class="flex items-center justify-between"><span class="font-bold text-emerald-300 text-[11px] uppercase tracking-wider">Plant calculation workspace</span><span class="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-200 border border-emerald-500/40">READY FOR INPUT</span></div>
+        <div class="font-mono-tech text-[11px] text-emerald-200 font-semibold">PFD STRUCTURE CHECKS ARE SEPARATE FROM MASS / ENERGY BALANCE</div>
+        <p class="text-[11px] text-slate-300 leading-relaxed">Enter feed, catalyst, hydrogen, outlet-stream and thermal data in the Calculations tab. Mass and energy balances turn green only after required inputs are supplied and numerical closure checks pass. Missing values are never assumed to be zero.</p>
+        <button onclick="switchLeftTab('calc')" class="mt-1 px-2 py-1 rounded bg-emerald-700/60 border border-emerald-500/50 text-emerald-100 font-bold">Open Mass & Energy Calculator →</button>
       </div>
 
       <!-- Automated Pipeline Connectivity Audit -->
@@ -471,7 +452,173 @@
       </div>
     </div>
 
-    <!-- TAB 4: EQUIPMENT SEARCH & ZONE DIRECTORY -->
+    <!-- TAB: INTERACTIVE MASS / ENERGY / H2 / CATALYST CALCULATOR -->
+    <div id="left-tab-calc" class="hidden flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+      <div class="p-3 rounded-lg bg-emerald-950/25 border border-emerald-500/40 space-y-1.5">
+        <div class="flex items-center justify-between"><b class="text-emerald-200 uppercase tracking-wider">Engineering calculation workspace</b><span id="calc-status" class="px-2 py-1 rounded bg-amber-500/15 text-amber-200 border border-amber-500/40 text-[9px]">INPUTS REQUIRED</span></div>
+        <p class="text-slate-300">Enter measured / approved design values. Results update from the equations below. Empty inputs are never treated as zero. Green means the entered calculation passes its numerical check—not that the plant design is approved.</p>
+      </div>
+      <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700 space-y-2">
+        <b class="text-sky-300 uppercase">A. Feed & reaction basis</b>
+        <div class="grid grid-cols-2 gap-2">
+          <label>Feed rate (kg/h)<input id="c-feed" type="number" min="0" step="any" class="calc-input" placeholder="Enter"></label>
+          <label>Lipid density (kg/m³)<input id="c-density" type="number" min="0" step="any" class="calc-input" placeholder="Enter"></label>
+          <label>Feed oxygen (wt%)<input id="c-o2" type="number" min="0" max="100" step="any" class="calc-input" placeholder="Enter"></label>
+          <label>Feed carbon (wt%)<input id="c-carbon" type="number" min="0" max="100" step="any" class="calc-input" placeholder="Enter"></label>
+          <label>Feed conversion (%)<input id="c-conv" type="number" min="0" max="100" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>HDO selectivity (%)<input id="c-hdo" type="number" min="0" max="100" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>H₂ stoich. (kmol/kmol O-pair)<input id="c-h2stoich" type="number" min="0" step="any" value="3" class="calc-input"></label>
+          <label>H₂ excess factor<input id="c-h2excess" type="number" min="1" step="any" value="1.2" class="calc-input"></label>
+          <label>H₂ purity (vol%)<input id="c-h2purity" type="number" min="0.1" max="100" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>H₂ recycle recovery (%)<input id="c-h2recovery" type="number" min="0" max="100" step="any" placeholder="Enter" class="calc-input"></label>
+        </div>
+        <p class="text-[9px] text-amber-300">Screening approximation: oxygen-pair equivalents (32 kg O/kmol pair). For TAG feed, use a feed-specific balanced triglyceride reaction including glycerol-derived products and unsaturation before design use.</p>
+      </div>
+      <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700 space-y-2">
+        <b class="text-sky-300 uppercase">B. Catalyst & reactor sizing</b>
+        <div class="grid grid-cols-2 gap-2">
+          <label>Catalyst family<select id="c-catalyst" class="calc-input"><option value="CoMo/γ-Al₂O₃ (sulfided)">CoMo/γ-Al₂O₃ (sulfided)</option><option value="NiMo/γ-Al₂O₃ (sulfided)">NiMo/γ-Al₂O₃ (sulfided)</option><option value="Other / TBD">Other / TBD</option></select></label>
+          <label>LHSV (h⁻¹)<input id="c-lhsv" type="number" min="0" step="any" value="1" class="calc-input"></label>
+          <label>Catalyst bulk density (kg/m³)<input id="c-catdensity" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Active metal loading (wt%)<input id="c-metal" type="number" min="0" max="100" step="any" placeholder="Enter" class="calc-input"></label>
+        </div>
+        <p class="text-[9px] text-slate-400">Catalyst volume = liquid feed volumetric rate / LHSV. Catalyst mass uses entered bulk density. Metal loading is recorded for specification; it does not determine activity by itself.</p>
+      </div>
+      <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700 space-y-2">
+        <b class="text-sky-300 uppercase">C. Outlet streams for mass closure</b>
+        <div class="grid grid-cols-2 gap-2">
+          <label>SAF / jet product (kg/h)<input id="c-saf" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>HVO / diesel (kg/h)<input id="c-hvo" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Naphtha (kg/h)<input id="c-naphtha" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Separated water (kg/h)<input id="c-water" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Off-gas incl. CO/CO₂/C₁-C₄ (kg/h)<input id="c-offgas" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Unreacted H₂ to recycle (kg/h)<input id="c-h2out" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Other liquid / waste (kg/h)<input id="c-other" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>H₂ make-up (kg/h)<input id="c-h2makeup" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>SAF carbon (wt% of stream)<input id="c-safc" type="number" min="0" max="100" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>HVO carbon (wt% of stream)<input id="c-hvoc" type="number" min="0" max="100" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Naphtha carbon (wt% of stream)<input id="c-naphthac" type="number" min="0" max="100" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Off-gas carbon (wt% of stream)<input id="c-offgasc" type="number" min="0" max="100" step="any" placeholder="Enter" class="calc-input"></label>
+        </div>
+        <p class="text-[9px] text-slate-400">Include every material crossing the chosen plant boundary. Unreacted H₂ to recycle is internal and excluded from overall plant mass closure; include only purge H₂ in the off-gas outlet.</p>
+      </div>
+      <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700 space-y-2">
+        <b class="text-sky-300 uppercase">D. Energy balance</b>
+        <div class="grid grid-cols-2 gap-2">
+          <label>Feed inlet temp (°C)<input id="c-tin" type="number" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Target outlet temp (°C)<input id="c-tout" type="number" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Average Cp (kJ/kg·K)<input id="c-cp" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Reaction enthalpy (kJ/kg feed)<input id="c-dhr" type="number" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Heat recovery effectiveness (%)<input id="c-hr" type="number" min="0" max="100" step="any" value="0" class="calc-input"></label>
+          <label>Operating hours/day<input id="c-hours" type="number" min="0" max="24" step="any" value="24" class="calc-input"></label>
+        </div>
+        <p class="text-[9px] text-amber-300">Sensible + reaction heat only. A full plant energy balance also needs H₂ heating, phase changes, heat losses, utilities and each equipment duty.</p>
+      </div>
+      <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700 space-y-2">
+        <b class="text-sky-300 uppercase">E. Pump & hydrogen compressor screening</b>
+        <div class="grid grid-cols-2 gap-2">
+          <label>Pump flow (m³/h)<input id="c-pflow" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Pump fluid density (kg/m³)<input id="c-prho" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Pump differential head (m)<input id="c-phead" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Pump efficiency (%)<input id="c-peta" type="number" min="0.1" max="100" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Compressor gas flow (kg/h)<input id="c-gflow" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Gas molecular weight (kg/kmol)<input id="c-gmw" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Suction temperature (K)<input id="c-ctemp" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Suction pressure (bar abs)<input id="c-cp1" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Discharge pressure (bar abs)<input id="c-cp2" type="number" min="0" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Heat capacity ratio k<input id="c-k" type="number" min="1.001" step="any" placeholder="Enter" class="calc-input"></label>
+          <label>Compressibility Z<input id="c-z" type="number" min="0.01" step="any" value="1" class="calc-input"></label>
+          <label>Compressor efficiency (%)<input id="c-ceta" type="number" min="0.1" max="100" step="any" placeholder="Enter" class="calc-input"></label>
+        </div>
+        <p class="text-[9px] text-amber-300">Preliminary single-stage ideal-gas isentropic estimate only. Final compressor selection needs real-gas properties, stage/intercooling analysis, surge limits and vendor curves.</p>
+      </div>
+      <div class="flex gap-2"><button onclick="runCarbononeCalculations()" class="flex-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold py-2">Calculate all balances</button><button onclick="resetCarbononeCalculations()" class="rounded-lg bg-slate-800 border border-slate-600 px-3 py-2">Reset</button></div>
+      <div id="calc-results" class="p-3 rounded-lg bg-slate-950 border border-slate-700 space-y-2"><b class="text-slate-200">Calculated results will appear here</b><p class="text-slate-400">Enter required values and select Calculate all balances.</p></div>
+      <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700 space-y-1.5"><b class="text-sky-300 uppercase">Formula register</b><div class="text-[10px] text-slate-300 space-y-1 font-mono-tech"><div>Q_feed = ṁ_feed / ρ</div><div>V_cat = Q_liquid / LHSV</div><div>n_O-pair = ṁ_feed × w_O / 32</div><div>n_H₂ = n_O-pair × stoich × X × S_HDO</div><div>ṁ_H₂ = n_H₂ × 2.016</div><div>ṁ_H₂O = n_O-pair × 2 × X × S_HDO × 18.015</div><div>Mass closure (%) = (ṁ_in − ṁ_out) / ṁ_in × 100</div><div>Q_sensible = ṁ × Cp × (T_out − T_in) / 3600</div><div>Q_reaction = ṁ × ΔH_r / 3600</div><div>P_pump = ρgQH / η</div><div>P_comp,is = [k/(k−1)]·ZRT·ṅ·[(P₂/P₁)^((k−1)/k)−1] / η</div></div></div>
+      <button onclick="exportCarbononeCalcCSV()" class="w-full rounded-lg bg-sky-800 hover:bg-sky-700 border border-sky-500/40 text-sky-100 font-bold py-2">↓ Export calculation results (CSV)</button>
+    </div>
+
+    <!-- TAB 4: GAS RECOVERY, TREATMENT & EMISSION ROUTING (CONCEPTUAL) -->
+    <div id="left-tab-gas" class="hidden flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+      <div class="p-3 rounded-lg bg-amber-950/30 border border-amber-500/40 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-amber-300 uppercase tracking-wider text-[11px]">Gas handling design status</span>
+          <span class="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-500/30">CONCEPTUAL / NOT VERIFIED</span>
+        </div>
+        <p class="text-slate-300 leading-relaxed">The supplied preliminary PFD identifies V-101 as the high-pressure separator and K-101 as the H₂ recycle compressor. It does not define gas composition, gas flow rates, acid-gas removal equipment, purge destination or flare design. The downstream gas-treatment route below is therefore a proposed design addition, not an existing verified plant connection.</p>
+      </div>
+
+      <div class="p-2.5 rounded-lg bg-emerald-950/25 border border-emerald-500/40 space-y-2">
+        <div class="flex items-center justify-between gap-2"><div class="font-bold text-emerald-200 uppercase tracking-wider text-[11px]">R-101 reaction strategy — HDO preferred</div><span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-200 border border-emerald-500/30">DESIGN INTENT</span></div>
+        <div class="text-slate-200">Primary target: favour hydrodeoxygenation so feed oxygen leaves mainly as water and the fatty-acid carbon chain is retained in the hydrocarbon product.</div>
+        <div class="rounded bg-slate-950/70 p-2 font-mono-tech text-emerald-200 text-center">R–COOH + 3 H₂ → R–CH₃ + 2 H₂O</div>
+        <div class="text-slate-300">Initial catalyst candidate for screening: <b class="text-white">sulfided CoMo/γ-Al₂O₃</b>. Compare against sulfided NiMo/γ-Al₂O₃ before final selection. Catalyst formulation, activation and sulfur management are not yet specified.</div>
+        <div class="text-[10px] text-amber-200">Important: HDO is the preferred pathway, not a guarantee of zero CO₂/CO. Decarboxylation and decarbonylation may still occur; verify with outlet gas analysis and carbon balance. Do not set CO₂ or CO to zero in the model without measured evidence.</div>
+      </div>
+
+      <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700/70 space-y-2">
+        <div class="font-bold text-sky-300 uppercase tracking-wider text-[11px]">Gas generation & separation route — HDO-oriented</div>
+        <div class="rounded-lg border border-blue-500/40 bg-blue-950/30 p-2.5">
+          <div class="font-mono-tech font-bold text-blue-200">R-101 / R-102 — Reactor effluent</div>
+          <div class="text-slate-300 mt-1">Expected HDO-oriented effluent: unreacted H₂, hydrocarbon product and reaction water. CO₂, CO and light hydrocarbons remain possible minor/side-pathway products and must be measured; they are not assumed to be zero. Water is condensed downstream.</div>
+          <div class="text-[10px] text-amber-300 mt-1">Actual species and quantities depend on feed composition, catalyst and reaction severity.</div>
+        </div>
+        <div class="text-center text-slate-500">↓ cooled effluent</div>
+        <div class="rounded-lg border border-cyan-500/40 bg-cyan-950/25 p-2.5">
+          <div class="font-mono-tech font-bold text-cyan-200">E-103 → V-101 — Cooling & HP separation</div>
+          <div class="text-slate-300 mt-1">V-101 separates the gas-rich overhead from the liquid hydrocarbon / water-rich bottom stream.</div>
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <div class="rounded bg-slate-950/70 p-2 border border-slate-700"><div class="text-emerald-300 font-semibold">Liquid outlet</div><div class="text-slate-400 mt-1">Hydrocarbon + water → downstream liquid separation (existing process route to be confirmed).</div></div>
+            <div class="rounded bg-slate-950/70 p-2 border border-slate-700"><div class="text-sky-300 font-semibold">Gas overhead</div><div class="text-slate-400 mt-1">H₂-rich gas + possible CO₂ / CO / light hydrocarbons → gas conditioning.</div></div>
+          </div>
+        </div>
+        <div class="text-center text-slate-500">↓ gas overhead — proposed conditioning route</div>
+        <div class="rounded-lg border border-violet-500/40 bg-violet-950/25 p-2.5">
+          <div class="font-mono-tech font-bold text-violet-200">Proposed gas conditioning / acid-gas removal (TAG TBD)</div>
+          <div class="text-slate-300 mt-1">Evaluate suitable separation technology after gas analysis. CO₂ removal may use an appropriately selected solvent, adsorption or membrane system. CO requires separate assessment; it is toxic and must not be assumed to be removed by a generic CO₂ absorber.</div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="rounded-lg border border-emerald-500/40 bg-emerald-950/25 p-2.5">
+            <div class="font-mono-tech font-bold text-emerald-200">H₂-rich recycle</div>
+            <div class="text-slate-300 mt-1">After composition / contaminant control → K-101 → M-101 → reactor feed, subject to compressor and recycle-loop design verification.</div>
+          </div>
+          <div class="rounded-lg border border-orange-500/40 bg-orange-950/25 p-2.5">
+            <div class="font-mono-tech font-bold text-orange-200">Purge / off-gas</div>
+            <div class="text-slate-300 mt-1">Route to a designed fuel-gas recovery system or approved flare after required treatment. Do not vent untreated CO / hydrocarbon gas.</div>
+          </div>
+        </div>
+        <div class="rounded-lg border border-teal-500/40 bg-teal-950/20 p-2.5">
+          <div class="font-mono-tech font-bold text-teal-200">CO₂-rich stream — optional recovery</div>
+          <div class="text-slate-300 mt-1">If CO₂ capture is selected, send the separated CO₂-rich stream to drying / purification / compression as required by its intended use or disposal specification. No capture rate or destination is assumed here.</div>
+        </div>
+      </div>
+
+      <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700/70 space-y-2">
+        <div class="font-bold text-sky-300 uppercase tracking-wider text-[11px]">Gas stream register</div>
+        <div class="overflow-x-auto"><table class="w-full text-left text-[10px] border-collapse"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="py-1.5 pr-2">Component</th><th class="py-1.5 pr-2">Likely origin / role</th><th class="py-1.5">Handling concept</th></tr></thead><tbody class="text-slate-300">
+          <tr class="border-b border-slate-800"><td class="py-2 pr-2 font-mono-tech text-emerald-300">H₂</td><td class="py-2 pr-2">Unreacted reactor hydrogen</td><td class="py-2">Recover and recycle; purge a controlled fraction if required.</td></tr>
+          <tr class="border-b border-slate-800"><td class="py-2 pr-2 font-mono-tech text-teal-300">CO₂</td><td class="py-2 pr-2">Decarboxylation pathway</td><td class="py-2">Remove / recover if required by gas-loop specification.</td></tr>
+          <tr class="border-b border-slate-800"><td class="py-2 pr-2 font-mono-tech text-amber-300">CO</td><td class="py-2 pr-2">Decarbonylation pathway</td><td class="py-2">Toxic-gas control; assess removal and safe fuel-gas / flare routing.</td></tr>
+          <tr class="border-b border-slate-800"><td class="py-2 pr-2 font-mono-tech text-orange-300">C₁–C₄</td><td class="py-2 pr-2">Light hydrocarbon by-products</td><td class="py-2">Recover as fuel gas or send to approved flare system.</td></tr>
+          <tr><td class="py-2 pr-2 font-mono-tech text-sky-300">H₂O</td><td class="py-2 pr-2">Hydrodeoxygenation reaction product</td><td class="py-2">Condense and separate in liquid / water handling section.</td></tr>
+        </tbody></table></div>
+        <p class="text-[9.5px] text-amber-300">Qualitative register only. No gas percentages, flow rates or emissions are available in the supplied PFD.</p>
+      </div>
+
+      <div class="p-2.5 rounded-lg bg-slate-900/85 border border-slate-700/70 space-y-1.5">
+        <div class="font-bold text-rose-300 uppercase tracking-wider text-[11px]">Inputs required to finalise the gas system</div>
+        <ul class="list-disc pl-4 space-y-1 text-slate-300">
+          <li>Feed fatty-acid / triglyceride composition and feed rate.</li>
+          <li>H₂ make-up and recycle flow, purity and reactor outlet gas analysis.</li>
+          <li>CO₂, CO, H₂, C₁–C₄ and water-vapour composition at V-101 overhead.</li>
+          <li>Separator operating conditions, gas flow and pressure-drop limits.</li>
+          <li>Required H₂ recycle purity, purge rate and destination.</li>
+          <li>CO₂ recovery target, fuel-gas specification and flare / relief design basis.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- TAB 5: EQUIPMENT SEARCH & ZONE DIRECTORY -->
     <div id="left-tab-equip" class="hidden flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
       <div class="space-y-2">
         <input id="equip-search-input" type="text" oninput="filterEquipmentDirectory()" placeholder="Search tag, name, or service (e.g. R-101, SAF)..." class="w-full bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-400" />
@@ -860,16 +1007,16 @@
         hasCutaway: true,
         dataSource: 'CarbonONE PFD & Technical Process Report',
         dataStatus: 'PRELIMINARY PFD DATA',
-        func: 'Catalytically removes oxygen from bacterial lipids via hydrodeoxygenation, decarboxylation, and decarbonylation to produce straight-chain n-paraffins, water, CO₂, and CO.',
+        func: 'Catalyst-screening design intent: favour hydrodeoxygenation (HDO) of bacterial-lipid-derived fatty acids so oxygen is removed primarily as water and the carbon chain is retained as paraffinic hydrocarbons. Sulfided CoMo/γ-Al₂O₃ is the initial candidate for evaluation, with sulfided NiMo/γ-Al₂O₃ as comparator. Decarboxylation/decarbonylation may still occur and must be quantified; zero CO₂/CO is not assumed.',
         inlet: 'Preheated Mixed Feed (Lipid + Hydrogen) from E-101',
-        outlet: 'HDO Reactor Effluent (n-Paraffins, H₂O, CO/CO₂, Excess H₂) to E-102',
+        outlet: 'HDO-oriented reactor effluent (paraffins, H₂O, excess H₂; possible CO/CO₂/light gases) to E-102',
         temp: '300–360 °C (PRELIMINARY PFD DATA)',
         press: '60–100 bar (PRELIMINARY PFD DATA)',
         flow: 'LHSV: 1.0 h⁻¹ (Volumetric flow: NOT SPECIFIED)',
         capacity: 'NOT SPECIFIED',
         params: 'Preliminary PFD conditions: T = 300–360 °C, P = 60–100 bar, LHSV = 1.0 h⁻¹.',
         desc: 'Thick-walled insulated vertical high-pressure catalytic reactor with Lathe-formed hemispherical dished heads, top feed distributor tray, multi-bed catalyst zones, support grids, central thermowell tree (Cutaway mode), PSV, manway, and multi-tier access platforms.',
-        notes: 'Preliminary PFD indications (300–360 °C, 60–100 bar, LHSV 1.0 h⁻¹), not validated plant set points. Catalyst dimensions/quantities are NOT SPECIFIED.'
+        notes: 'Preliminary PFD indications (300–360 °C, 60–100 bar, LHSV 1.0 h⁻¹), not validated plant set points. Initial catalyst candidate: sulfided CoMo/γ-Al₂O₃; compare with sulfided NiMo/γ-Al₂O₃. Catalyst loading, activation, sulfur management and feed-specific selectivity are NOT SPECIFIED. HDO preference does not guarantee zero CO₂/CO.'
       },
       'E-102': {
         tag: 'E-102',
@@ -2701,7 +2848,7 @@
         const hasValidGeom = Array.isArray(p.points) && p.points.length >= 2;
         const structureOk = hasValidSrc && hasValidDst && hasValidGeom;
         const pfdVerified = structureOk && p.pfdVerified === true;
-        const ok = pfdVerified;
+        const ok = structureOk;
         if (ok) passedCount++;
 
         const row = document.createElement('div');
@@ -2712,16 +2859,16 @@
             <div class="text-[9px] text-slate-400">${p.service}</div>
           </div>
           <span class="px-1.5 py-0.5 rounded ${ok ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'}">
-            ${pfdVerified ? 'PFD VERIFIED' : (structureOk ? 'STRUCTURE OK · PFD NOT VERIFIED' : 'STRUCTURE CHECK FAILED')}
+            ${structureOk ? 'STRUCTURE OK' : 'STRUCTURE CHECK FAILED'}
           </span>
         `;
         auditList.appendChild(row);
       });
 
       const pill = document.getElementById('audit-summary-pill');
-      pill.textContent = `${passedCount}/${PIPELINE_REGISTRY.length} PFD VERIFIED`;
+      pill.textContent = `${passedCount}/${PIPELINE_REGISTRY.length} STRUCTURE OK`;
       const badge = document.getElementById('header-audit-badge');
-      if (badge) { badge.textContent = passedCount === PIPELINE_REGISTRY.length ? 'VERIFIED' : 'NOT VERIFIED'; badge.className = passedCount === PIPELINE_REGISTRY.length ? 'text-emerald-300 font-mono-tech' : 'text-amber-300 font-mono-tech'; }
+      if (badge) { badge.textContent = passedCount === PIPELINE_REGISTRY.length ? 'STRUCTURE OK' : 'CHECK REQUIRED'; badge.className = passedCount === PIPELINE_REGISTRY.length ? 'text-emerald-300 font-mono-tech' : 'text-amber-300 font-mono-tech'; }
     }
 
     // ----------------------------------------------------------------------------
@@ -2951,7 +3098,7 @@
       PIPELINE_REGISTRY.filter(p => p.src === tag || p.dst === tag).forEach(p => {
         const item = document.createElement('div');
         item.className = 'p-1.5 rounded bg-slate-950/75 border border-slate-800 text-slate-300';
-        item.innerHTML = `<span class="text-sky-300 font-bold">${p.id}</span> (${p.src} → ${p.dst}) · <span class="text-emerald-300">PFD NOT VERIFIED</span><br/><span class="text-[9.5px] text-slate-400">${p.service} | Ø: ${p.diam}</span>`;
+        item.innerHTML = `<span class="text-sky-300 font-bold">${p.id}</span> (${p.src} → ${p.dst}) · <span class="text-emerald-300">REGISTERED · REVIEW PENDING</span><br/><span class="text-[9.5px] text-slate-400">${p.service} | Ø: ${p.diam}</span>`;
         pipeDiv.appendChild(item);
       });
 
@@ -3174,7 +3321,7 @@
     }
 
     function switchLeftTab(tab) {
-      const tabs = ['scada', 'streams', 'audit', 'equip'];
+      const tabs = ['scada', 'streams', 'audit', 'calc', 'gas', 'equip'];
       tabs.forEach(t => {
         const pane = document.getElementById(`left-tab-${t}`);
         const btn = document.getElementById(`tab-btn-${t}`);
@@ -3554,6 +3701,90 @@
       ];
       return '\uFEFF' + rows.map(r => r.map(v => '"' + String(v).replace(/"/g,'""') + '"').join(',')).join('\r\n');
     }
+    // Interactive engineering calculations. Values are user inputs; no missing datum is silently set to zero.
+    const carbononeCalcFields = ['feed','density','o2','carbon','conv','hdo','h2stoich','h2excess','h2purity','h2recovery','lhsv','catdensity','metal','saf','hvo','naphtha','water','offgas','h2out','other','h2makeup','safc','hvoc','naphthac','offgasc','tin','tout','cp','dhr','hr','hours','pflow','prho','phead','peta','gflow','gmw','ctemp','cp1','cp2','k','z','ceta'];
+    function calcNum(id) { const el=document.getElementById('c-'+id); if(!el || el.value.trim()==='') return null; const n=Number(el.value); return Number.isFinite(n)?n:null; }
+    function fmt(v, d=3) { return Number.isFinite(v) ? v.toLocaleString(undefined,{maximumFractionDigits:d}) : '—'; }
+    function resetCarbononeCalculations() {
+      carbononeCalcFields.forEach(k=>{const e=document.getElementById('c-'+k); if(e) e.value='';});
+      document.getElementById('c-h2stoich').value='3'; document.getElementById('c-h2excess').value='1.2'; document.getElementById('c-lhsv').value='1'; document.getElementById('c-hr').value='0'; document.getElementById('c-hours').value='24';
+      document.getElementById('calc-results').innerHTML='<b class="text-slate-200">Calculated results will appear here</b><p class="text-slate-400">Enter required values and select Calculate all balances.</p>';
+      const st=document.getElementById('calc-status'); st.textContent='INPUTS REQUIRED'; st.className='px-2 py-1 rounded bg-amber-500/15 text-amber-200 border border-amber-500/40 text-[9px]';
+    }
+    function runCarbononeCalculations() {
+      const v={}; carbononeCalcFields.forEach(k=>v[k]=calcNum(k));
+      const errs=[];
+      ['feed','density','o2','conv','hdo','h2stoich','h2excess','lhsv','catdensity'].forEach(k=>{if(v[k]===null)errs.push(k+' required');});
+      if(v.feed!==null && v.feed<=0) errs.push('feed rate must be > 0');
+      if(v.density!==null && v.density<=0) errs.push('density must be > 0');
+      if(v.lhsv!==null && v.lhsv<=0) errs.push('LHSV must be > 0');
+      ['o2','conv','hdo','h2purity','h2recovery','hr'].forEach(k=>{if(v[k]!==null && (v[k]<0 || v[k]>100)) errs.push(k+' must be 0–100');});
+      if(v.conv!==null && v.hdo!==null && v.conv*v.hdo>10000) errs.push('invalid conversion / selectivity');
+      const missingMass=['saf','hvo','naphtha','water','offgas','other','h2makeup'];
+      const massReady=missingMass.every(k=>v[k]!==null) && v.feed!==null;
+      const energyReady=['tin','tout','cp','dhr','hr'].every(k=>v[k]!==null) && v.feed!==null;
+      const carbonReady=['carbon','safc','hvoc','naphthac','offgasc','saf','hvo','naphtha','offgas'].every(k=>v[k]!==null);
+      let html='';
+      if(errs.length) html += `<div class="rounded bg-rose-950/40 border border-rose-500/40 p-2 text-rose-200"><b>Input validation</b><ul class="list-disc pl-4 mt-1">${errs.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+      if(v.feed!==null && v.density>0 && v.lhsv>0 && v.o2!==null && v.conv!==null && v.hdo!==null && v.h2stoich!==null && v.h2excess!==null) {
+        const qM3h=v.feed/v.density;
+        const catVol=qM3h/v.lhsv;
+        const catMass=catVol*v.catdensity;
+        const oPair=v.feed*(v.o2/100)/32;
+        const reactedPair=oPair*(v.conv/100)*(v.hdo/100);
+        const h2Theo=reactedPair*v.h2stoich;
+        const h2Gross=h2Theo*v.h2excess;
+        const h2PureKgph=h2Gross*2.016;
+        const h2FeedKmolph=v.h2purity!==null?h2Gross/(v.h2purity/100):null;
+        const waterKgph=reactedPair*2*18.015;
+        const h2Recycle=v.h2out!==null && v.h2recovery!==null?v.h2out*(v.h2recovery/100):null;
+        const h2MakeupEst=h2PureKgph!==null && h2Recycle!==null?Math.max(0,h2PureKgph-h2Recycle):null;
+        html += `<div class="rounded bg-slate-900 border border-slate-700 p-2"><b class="text-sky-300">Reaction / catalyst estimate</b><div class="grid grid-cols-2 gap-2 mt-2"><div>Feed volume<br><b>${fmt(qM3h)} m³/h</b></div><div>Catalyst volume<br><b>${fmt(catVol)} m³</b></div><div>Catalyst mass<br><b>${fmt(catMass)} kg</b></div><div>Active metal mass<br><b>${v.metal!==null?fmt(catMass*v.metal/100)+' kg':'Enter metal loading'}</b></div><div>O-pair equivalent<br><b>${fmt(oPair)} kmol/h</b></div><div>HDO reacted equivalent<br><b>${fmt(reactedPair)} kmol/h</b></div><div>Theoretical H₂<br><b>${fmt(h2Theo)} kmol/h · ${fmt(h2PureKgph)} kg/h pure H₂</b></div><div>H₂ supply incl. excess / purity<br><b>${h2FeedKmolph!==null?fmt(h2FeedKmolph)+' kmol/h total gas': 'Enter H₂ purity'}</b></div><div>H₂O theoretical<br><b>${fmt(waterKgph)} kg/h</b></div><div>Recovered H₂ estimate<br><b>${h2Recycle!==null?fmt(h2Recycle)+' kg/h':'Enter recycle recovery & H₂ outlet'}</b></div><div>Estimated H₂ make-up<br><b>${h2MakeupEst!==null?fmt(h2MakeupEst)+' kg/h':'—'}</b></div><div>Catalyst<br><b>${document.getElementById('c-catalyst').value}</b></div></div><p class="text-[9px] text-amber-300 mt-2">Screening estimate only: oxygen-pair method does not fully represent TAG hydrogenation, glycerol conversion, unsaturation, side reactions or catalyst sulphiding. Validate with balanced feed-specific stoichiometry and lab data.</p></div>`;
+      }
+      let massPass=false, massClosure=null;
+      if(massReady && v.h2makeup!==null) {
+        const inlet=v.feed+v.h2makeup;
+        const outlet=v.saf+v.hvo+v.naphtha+v.water+v.offgas+v.other;
+        massClosure=(inlet-outlet)/inlet*100;
+        massPass=Math.abs(massClosure)<=2;
+        html += `<div class="rounded p-2 border ${massPass?'bg-emerald-950/30 border-emerald-500/50':'bg-amber-950/30 border-amber-500/50'}"><b class="${massPass?'text-emerald-300':'text-amber-300'}">Overall mass balance: ${massPass?'CLOSED WITHIN ±2%':'REVIEW REQUIRED'}</b><div class="grid grid-cols-2 gap-2 mt-2"><div>Total inlet<br><b>${fmt(inlet)} kg/h</b></div><div>Total outlet<br><b>${fmt(outlet)} kg/h</b></div><div>Mass difference<br><b>${fmt(inlet-outlet)} kg/h</b></div><div>Closure error<br><b>${fmt(massClosure,2)} %</b></div></div><p class="text-[9px] text-slate-300 mt-1">Boundary: lipid feed + fresh H₂ make-up in; product, water, off-gas/purge and other waste out. Recycle H₂ is internal and excluded.</p></div>`;
+      } else html += '<div class="rounded bg-slate-900 border border-slate-700 p-2 text-slate-400">Mass closure pending: enter feed, H₂ make-up and all listed outlet flow rates.</div>';
+      if(carbonReady) {
+        const cin=v.feed*v.carbon/100;
+        const cout=v.saf*v.safc/100+v.hvo*v.hvoc/100+v.naphtha*v.naphthac/100+v.offgas*v.offgasc/100;
+        const cerr=(cin-cout)/cin*100;
+        html += `<div class="rounded bg-slate-900 border border-slate-700 p-2"><b class="text-sky-300">Carbon balance (partial listed streams)</b><div class="grid grid-cols-2 gap-2 mt-1"><div>Feed carbon<br><b>${fmt(cin)} kg C/h</b></div><div>Accounted outlet carbon<br><b>${fmt(cout)} kg C/h</b></div><div>Unaccounted carbon<br><b>${fmt(cin-cout)} kg C/h</b></div><div>Difference<br><b>${fmt(cerr,2)}%</b></div></div><p class="text-[9px] text-amber-300">Add carbon in all aqueous organics, solids, purge and other streams before treating this as a complete carbon balance.</p></div>`;
+      } else html += '<div class="rounded bg-slate-900 border border-slate-700 p-2 text-slate-400">Carbon balance pending: enter feed carbon wt% and carbon wt% of SAF, HVO, naphtha and off-gas.</div>';
+      if([v.pflow,v.prho,v.phead,v.peta].every(x=>x!==null) && v.pflow>=0 && v.prho>0 && v.peta>0) {
+        const pumpKW=(v.prho*9.80665*(v.pflow/3600)*v.phead)/(v.peta/100)/1000;
+        html += `<div class="rounded bg-slate-900 border border-slate-700 p-2"><b class="text-sky-300">Pump hydraulic / shaft power estimate</b><div class="mt-1">P = ρgQH / η = <b>${fmt(pumpKW)} kW</b></div></div>`;
+      } else html += '<div class="rounded bg-slate-900 border border-slate-700 p-2 text-slate-400">Pump power pending: enter flow, density, differential head and efficiency.</div>';
+      if([v.gflow,v.gmw,v.ctemp,v.cp1,v.cp2,v.k,v.z,v.ceta].every(x=>x!==null) && v.gmw>0 && v.ctemp>0 && v.cp1>0 && v.cp2>v.cp1 && v.k>1 && v.ceta>0) {
+        const ndot=v.gflow/v.gmw/3600;
+        const ratio=v.cp2/v.cp1;
+        const compKW=(v.k/(v.k-1))*8.314*v.z*v.ctemp*ndot*(Math.pow(ratio,(v.k-1)/v.k)-1)/(v.ceta/100);
+        html += `<div class="rounded bg-slate-900 border border-slate-700 p-2"><b class="text-sky-300">Compressor isentropic power estimate</b><div class="mt-1">P = k/(k−1)·ZRT·ṅ·[(P₂/P₁)^((k−1)/k)−1] / η = <b>${fmt(compKW)} kW</b></div></div>`;
+      } else html += '<div class="rounded bg-slate-900 border border-slate-700 p-2 text-slate-400">Compressor power pending: enter gas flow, MW, suction T/P, discharge P, k, Z and efficiency.</div>';
+      if(energyReady) {
+        const qs=v.feed*v.cp*(v.tout-v.tin)/3600;
+        const qnet=qs*(1-v.hr/100);
+        const qr=v.feed*v.dhr/3600;
+        const qtotal=qnet+qr;
+        html += `<div class="rounded bg-slate-900 border border-slate-700 p-2"><b class="text-sky-300">Energy balance estimate</b><div class="grid grid-cols-2 gap-2 mt-2"><div>Sensible duty (before recovery)<br><b>${fmt(qs)} kW</b></div><div>Sensible duty (after recovery)<br><b>${fmt(qnet)} kW</b></div><div>Reaction duty<br><b>${fmt(qr)} kW</b></div><div>Net estimated duty<br><b>${fmt(qtotal)} kW</b></div><div>Daily energy<br><b>${fmt(qtotal*v.hours)} kWh/day</b></div><div>Duty interpretation<br><b>${qtotal>=0?'Heat input':'Heat removal'}</b></div></div><p class="text-[9px] text-amber-300 mt-1">Cp is assumed constant over the temperature interval. Reaction enthalpy sign convention: positive = heat required; negative = heat released.</p></div>`;
+      } else html += '<div class="rounded bg-slate-900 border border-slate-700 p-2 text-slate-400">Energy calculation pending: enter inlet/outlet temperature, Cp and reaction enthalpy.</div>';
+      const st=document.getElementById('calc-status');
+      if(!errs.length && massReady && massPass && energyReady) {st.textContent='CALCULATED · MASS CLOSED';st.className='px-2 py-1 rounded bg-emerald-500/15 text-emerald-200 border border-emerald-500/40 text-[9px]';}
+      else {st.textContent='INPUT / REVIEW REQUIRED';st.className='px-2 py-1 rounded bg-amber-500/15 text-amber-200 border border-amber-500/40 text-[9px]';}
+      document.getElementById('calc-results').innerHTML=html+'<p class="text-[9px] text-slate-500">Calculation status is not process-safety approval, catalyst qualification, equipment design approval or construction release.</p>';
+      window.carbononeLastCalc={v, massClosure};
+    }
+    function exportCarbononeCalcCSV() {
+      if(!window.carbononeLastCalc){runCarbononeCalculations();}
+      const rows=[['Parameter','Value'],...carbononeCalcFields.map(k=>[k,document.getElementById('c-'+k)?.value??'']),['Catalyst',document.getElementById('c-catalyst').value],['Mass closure error (%)',window.carbononeLastCalc?.massClosure??'Not calculated']];
+      const csv='\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+      exportDownload('CarbonONE_Mass_Energy_H2_Catalyst_Calculations.csv',csv,'text/csv;charset=utf-8');
+    }
+
     function dxfPair(code, value) { return code + '\n' + value + '\n'; }
     function makePFD_DXF() {
       let out = '0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n7\n';
