@@ -172,7 +172,7 @@
       <span id="sim-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
       <span id="sim-status-text" class="font-mono-tech text-emerald-300 font-semibold">SIMULATED DEMO DATA</span>
       <span class="text-slate-600">|</span>
-      <span class="text-slate-400">PFD Basis: <strong id="header-audit-badge" class="text-amber-300 font-mono-tech">PRELIMINARY</strong></span>
+      <span class="text-slate-400">PFD Audit: <strong id="header-audit-badge" class="text-amber-300 font-mono-tech">NOT VERIFIED</strong></span>
     </div>
 
     <!-- Right Quick Visualization Mode Toggles -->
@@ -430,10 +430,10 @@
       <div class="p-3 rounded-lg bg-rose-950/35 border border-rose-500/45 space-y-1.5">
         <div class="flex items-center justify-between">
           <span class="font-bold text-rose-300 text-[11px] uppercase tracking-wider">Plant Mass Balance Status</span>
-          <span class="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-500/40">PRELIMINARY</span>
+          <span class="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-500/40">NOT VERIFIED</span>
         </div>
         <div class="font-mono-tech text-[11px] text-rose-200 font-semibold">
-          MASS BALANCE – SOURCE FLOW DATA INCOMPLETE
+          MASS BALANCE NOT VERIFIED – INSUFFICIENT SOURCE DATA
         </div>
         <p class="text-[11px] text-slate-300 leading-relaxed">
           Per engineering audit rules: Feed mass flow, H₂ make-up/recycle flow rates, reactor outlet split, water removal rate, and C-201 product draw flow rates are <strong>NOT SPECIFIED</strong> in the preliminary PFD. Conflicting SAF yield scenarios in the technical report are intentionally not merged.
@@ -2712,16 +2712,16 @@
             <div class="text-[9px] text-slate-400">${p.service}</div>
           </div>
           <span class="px-1.5 py-0.5 rounded ${ok ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'}">
-            ${structureOk ? 'PRELIMINARY ROUTE' : 'ROUTE DATA REVIEW'}
+            ${pfdVerified ? 'PFD VERIFIED' : (structureOk ? 'STRUCTURE OK · PFD NOT VERIFIED' : 'STRUCTURE CHECK FAILED')}
           </span>
         `;
         auditList.appendChild(row);
       });
 
       const pill = document.getElementById('audit-summary-pill');
-      pill.textContent = `${PIPELINE_REGISTRY.length} ROUTES REGISTERED`;
+      pill.textContent = `${passedCount}/${PIPELINE_REGISTRY.length} PFD VERIFIED`;
       const badge = document.getElementById('header-audit-badge');
-      if (badge) { badge.textContent = 'PRELIMINARY'; badge.className = 'text-amber-300 font-mono-tech'; }
+      if (badge) { badge.textContent = passedCount === PIPELINE_REGISTRY.length ? 'VERIFIED' : 'NOT VERIFIED'; badge.className = passedCount === PIPELINE_REGISTRY.length ? 'text-emerald-300 font-mono-tech' : 'text-amber-300 font-mono-tech'; }
     }
 
     // ----------------------------------------------------------------------------
@@ -2951,7 +2951,7 @@
       PIPELINE_REGISTRY.filter(p => p.src === tag || p.dst === tag).forEach(p => {
         const item = document.createElement('div');
         item.className = 'p-1.5 rounded bg-slate-950/75 border border-slate-800 text-slate-300';
-        item.innerHTML = `<span class="text-sky-300 font-bold">${p.id}</span> (${p.src} → ${p.dst}) · <span class="text-emerald-300">PRELIMINARY ROUTE</span><br/><span class="text-[9.5px] text-slate-400">${p.service} | Ø: ${p.diam}</span>`;
+        item.innerHTML = `<span class="text-sky-300 font-bold">${p.id}</span> (${p.src} → ${p.dst}) · <span class="text-emerald-300">PFD NOT VERIFIED</span><br/><span class="text-[9.5px] text-slate-400">${p.service} | Ø: ${p.diam}</span>`;
         pipeDiv.appendChild(item);
       });
 
@@ -3512,6 +3512,82 @@
         animate();
       }
     };
+
+    // -------------------------------------------------------------------------
+    // DOCUMENT EXPORT CENTRE: report HTML, AutoCAD-compatible DXF, calculation CSV
+    // Uses the same equipment / stream / pipeline registries as the 3D model.
+    // -------------------------------------------------------------------------
+    function exportDownload(filename, content, mime) {
+      const blob = new Blob([content], {type: mime});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      const fb = document.getElementById('export-feedback');
+      if (fb) fb.textContent = 'Generated: ' + filename;
+    }
+    function escHtml(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function makeReportDOC() {
+      const equipmentRows = Object.values(EQUIPMENT_DATA).map(e => `<tr><td>${escHtml(e.tag)}</td><td>${escHtml(e.name)}</td><td>${escHtml(e.zone)}</td><td>${escHtml(e.temp)}</td><td>${escHtml(e.press)}</td><td>${escHtml(e.flow)}</td><td>${escHtml(e.capacity)}</td><td>${escHtml(e.notes)}</td></tr>`).join('');
+      const streamRows = STREAM_DATABASE.map(x => `<tr><td>${escHtml(x.name)}</td><td>${escHtml(x.fluid)}</td><td>${escHtml(x.source)}</td><td>${escHtml(x.dest)}</td><td>${escHtml(x.temp)}</td><td>${escHtml(x.press)}</td><td>${escHtml(x.flow)}</td></tr>`).join('');
+      const pipeRows = PIPELINE_REGISTRY.map(x => `<tr><td>${escHtml(x.id)}</td><td>${escHtml(x.service)}</td><td>${escHtml(x.src)}</td><td>${escHtml(x.dst)}</td><td>${escHtml(x.diam)}</td><td>${escHtml(x.mat)}</td></tr>`).join('');
+      return `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><meta name="ProgId" content="Word.Document"><meta name="Generator" content="CarbonONE Digital Twin"><title>CarbonONE HEFA Technical Report</title><style>@page{size:A4 portrait;margin:2cm}body{font-family:"Times New Roman",Times,serif;font-size:12pt;color:#1f2937;line-height:1.4}h1{font-size:22pt;color:#075985}h2{font-size:14pt;color:#075985;margin-top:20pt}table{border-collapse:collapse;width:100%;font-size:8pt;margin:8pt 0 16pt}th,td{border:1px solid #9ca3af;padding:5px;vertical-align:top}th{background:#dbeafe;color:#0f172a}.note{border:1px solid #d97706;background:#fff7ed;padding:10px;margin:12px 0}.muted{color:#475569;font-size:8pt}.pagebreak{page-break-before:always}</style></head><body><h1>CarbonONE – Bacterial Lipid to Sustainable Aviation Fuel</h1><p><b>HEFA Process Facility | Technical Project Report</b><br>Generated ${new Date().toLocaleString()}<br>Basis: current digital-twin equipment, stream and pipeline registries</p><div class="note"><b>Engineering data classification:</b> Preliminary PFD indications and simulated demo telemetry are kept separate. Actual plant measurements are not provided. Flow rates, equipment capacities, duties and several mass-balance inputs remain unspecified. This report is a project documentation export, not an approved operating document or fabrication package.</div><h2>1. Process Overview</h2><p>Feed preparation → hydrogen addition and mixing → HDO reactor (R-101) → interstage heating (E-102) → hydrocracking/isomerisation (R-102) → cooling and high-pressure separation (V-101) → water separation (V-102) → vacuum fractionation (C-201) → naphtha, SAF and HVO product handling. Supporting systems include hydrogen recycle, hot utility, cooling water, wastewater and purge/off-gas handling.</p><h2>2. Preliminary Operating Indications</h2><table><tr><th>Equipment</th><th>Temperature</th><th>Pressure</th><th>Other indication</th></tr><tr><td>R-101 HDO reactor</td><td>300–360 °C</td><td>60–100 bar</td><td>LHSV 1.0 h⁻¹ (preliminary)</td></tr><tr><td>R-102 hydrocracking/isomerisation</td><td>320–380 °C</td><td>60–100 bar</td><td>LHSV 1.0 h⁻¹ (preliminary)</td></tr><tr><td>V-101 high-pressure separator</td><td>40–60 °C</td><td>60–100 bar</td><td>Preliminary</td></tr><tr><td>C-201 vacuum column</td><td>Not specified</td><td>20–50 mbar</td><td>Preliminary vacuum indication</td></tr></table><h2>3. Equipment Register (${Object.keys(EQUIPMENT_DATA).length} entries)</h2><table><tr><th>Tag</th><th>Equipment</th><th>Zone</th><th>Temperature</th><th>Pressure</th><th>Flow</th><th>Capacity</th><th>Notes</th></tr>${equipmentRows}</table><h2>4. Process Stream Register (${STREAM_DATABASE.length} entries)</h2><table><tr><th>Stream</th><th>Fluid</th><th>From</th><th>To</th><th>Temperature</th><th>Pressure</th><th>Flow</th></tr>${streamRows}</table><h2>5. Pipeline Register (${PIPELINE_REGISTRY.length} entries)</h2><table><tr><th>Line ID</th><th>Service</th><th>From</th><th>To</th><th>Diameter</th><th>Material</th></tr>${pipeRows}</table><h2>6. Calculation Readiness and Required Inputs</h2><p>Numerical calculations require confirmed lipid feed mass flow and composition, hydrogen make-up and recycle rates, reactor outlet split, water removal rate, product draw rates, equipment duties, pressure drops, fluid properties and equipment dimensions. Missing values must not be interpreted as zero. The separate Calculation Register CSV lists equations, required inputs and source-data gaps.</p><h2>7. Data Use and Review</h2><p>Preliminary indications are not validated operating set points. Simulated demo values are illustrative interface telemetry and are not plant measurements. Engineering review and approval are required before design, procurement, operation or fabrication use.</p><p class="muted">Prepared automatically from the CarbonONE digital-twin registry.</p></body></html>`;
+    }
+    function makeCalculationCSV() {
+      const rows = [
+        ['Calculation Group','Parameter / Result','Equation / Method','Required Inputs','Unit','Current Source Status'],
+        ['Overall mass balance','Total mass in / out','Σṁ_in = Σṁ_out + accumulation','Feed flow, all outlet flows, inventory change','kg/h','Feed and outlet flow rates NOT SPECIFIED'],
+        ['Feed preparation','Lipid feed mass flow','ṁ = ρ × Q','Lipid density and volumetric feed rate','kg/h','NOT SPECIFIED'],
+        ['Hydrogen balance','Hydrogen consumption','H₂ in − H₂ out − H₂ dissolved/retained','Make-up H₂, recycle H₂, outlet gas composition','kg/h','NOT SPECIFIED'],
+        ['HDO stoichiometry','Oxygen removal / water formation','Reaction stoichiometry from measured feed composition','Feed fatty-acid profile, oxygen content, conversion','kmol/h; kg/h','Feed composition and conversion NOT SPECIFIED'],
+        ['Reactor design','Catalyst volume','V_cat = Q_liquid / LHSV','Liquid feed volumetric rate, LHSV basis','m³','LHSV shown as preliminary 1.0 h⁻¹; feed rate NOT SPECIFIED'],
+        ['Reactor hydraulics','Pressure drop','ΔP from selected packed-bed correlation','Bed geometry, catalyst size, fluid properties, flow','bar','NOT SPECIFIED'],
+        ['Heat balance','Heater / cooler duty','Q̇ = ṁ × Cp × ΔT (plus phase/reaction terms)','Mass flow, Cp, inlet/outlet T, phase data','kW','Flow and thermal properties NOT SPECIFIED'],
+        ['Pump sizing','Hydraulic power','P = ρ g Q H / η','Density, flow, head, efficiency','kW','NOT SPECIFIED'],
+        ['Compressor sizing','Gas compression power','Gas compression model / polytropic method','Gas flow, composition, suction/discharge P,T, efficiency','kW','NOT SPECIFIED'],
+        ['Separation','Flash / separator split','VLE flash calculation','Composition, T, P, thermodynamic model','kmol/h','Composition and flow NOT SPECIFIED'],
+        ['Fractionation','Column duty and product split','Rigorous distillation / component balance','Feed composition, stages, reflux, pressure, duties','kW; kg/h','NOT SPECIFIED'],
+        ['Product yield','SAF / HVO / naphtha yield','ṁ_product / ṁ_feed × 100','Measured feed and product flow rates','wt%','Conflicting yield cases not merged; rates NOT SPECIFIED'],
+        ['Utilities','Cooling water requirement','Q̇ = ṁ_CW × Cp × ΔT','Duty, CW inlet/outlet temperatures','kg/h','NOT SPECIFIED'],
+        ['Utilities','Hot utility requirement','Q̇ = ṁ_utility × Cp × ΔT','Heater duties and utility properties','kg/h','NOT SPECIFIED'],
+        ['Environmental','CO₂ / emissions balance','Carbon in − carbon in products − carbon in wastes','Feed/product elemental analyses and flow rates','kg CO₂/h','NOT SPECIFIED']
+      ];
+      return '\uFEFF' + rows.map(r => r.map(v => '"' + String(v).replace(/"/g,'""') + '"').join(',')).join('\r\n');
+    }
+    function dxfPair(code, value) { return code + '\n' + value + '\n'; }
+    function makePFD_DXF() {
+      let out = '0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n7\n';
+      const layers = [['EQUIPMENT',7],['EQUIP_TAGS',2],['PROCESS_PIPING',3],['HYDROGEN',4],['UTILITY',1],['PRODUCTS',3],['LINE_TAGS',6]];
+      for (const [name,aci] of layers) out += `0\nLAYER\n2\n${name}\n70\n0\n62\n${aci}\n6\nCONTINUOUS\n`;
+      out += '0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n';
+      const addLine=(x1,y1,x2,y2,layer)=>{out+=`0\nLINE\n8\n${layer}\n10\n${x1}\n20\n${y1}\n30\n0\n11\n${x2}\n21\n${y2}\n31\n0\n`;};
+      const addText=(x,y,h,t,layer='LINE_TAGS')=>{out+=`0\nTEXT\n8\n${layer}\n10\n${x}\n20\n${y}\n30\n0\n40\n${h}\n1\n${String(t).replace(/[\\r\\n]/g,' ')}\n`;};
+      const map=(x,z)=>[x*12, -z*12];
+      // Equipment symbols positioned from 3D equipment registry (X/Z plan projection).
+      Object.values(EQUIPMENT_DATA).forEach(e=>{if(!e.pos) return; const [x,y]=map(e.pos[0],e.pos[2]); const w= e.tag.startsWith('R-')||e.tag.startsWith('C-')||e.tag.startsWith('V-') ? 9 : 6; const h=w*0.65; addLine(x-w,y-h,x+w,y-h,'EQUIPMENT');addLine(x+w,y-h,x+w,y+h,'EQUIPMENT');addLine(x+w,y+h,x-w,y+h,'EQUIPMENT');addLine(x-w,y+h,x-w,y-h,'EQUIPMENT');addText(x-w,y+1.5,2.1,e.tag,'EQUIP_TAGS');});
+      // Pipeline route geometry projected to a 2D schematic; stream class sets CAD layer.
+      const streamLayer=id=> id==='h2_makeup'||id==='h2_recycle'?'HYDROGEN':(['hot_util','cool_water'].includes(id)?'UTILITY':(['saf_prod','hvo_prod','naphtha'].includes(id)?'PRODUCTS':'PROCESS_PIPING'));
+      PIPELINE_REGISTRY.forEach(p=>{const pts=p.points||[];if(pts.length<2)return;const layer=streamLayer(p.streamId);const xy=pts.map(q=>map(q[0],q[2]));for(let i=1;i<xy.length;i++)addLine(xy[i-1][0],xy[i-1][1],xy[i][0],xy[i][1],layer);const [ax,ay]=xy[xy.length-1],[bx,by]=xy[xy.length-2];const ang=Math.atan2(ay-by,ax-bx),len=3;addLine(ax,ay,ax-len*Math.cos(ang-.45),ay-len*Math.sin(ang-.45),layer);addLine(ax,ay,ax-len*Math.cos(ang+.45),ay-len*Math.sin(ang+.45),layer);addText(xy[0][0]+2,xy[0][1]+2,1.5,p.id+' '+p.service,'LINE_TAGS');});
+      addText(-420,260,5,'CARBONONE - BACTERIAL LIPID TO SAF (HEFA) - PRELIMINARY PFD','EQUIP_TAGS');addText(-420,250,2.5,'SCHEMATIC EXPORT FROM DIGITAL TWIN REGISTRY - NOT FOR CONSTRUCTION','LINE_TAGS');
+      out += '0\nENDSEC\n0\nEOF\n'; return out;
+    }
+    // Bind after the export panel has been parsed. The panel is intentionally
+    // placed after this main script in the HTML, so immediate lookups miss it.
+    function bindDocumentExports() {
+      const reportBtn = document.getElementById('export-report');
+      const pfdBtn = document.getElementById('export-pfd');
+      const calcBtn = document.getElementById('export-calcs');
+      if (reportBtn) reportBtn.addEventListener('click', () => exportDownload('CarbonONE_HEFA_Technical_Report.doc', makeReportDOC(), 'application/msword;charset=utf-8'));
+      if (pfdBtn) pfdBtn.addEventListener('click', () => exportDownload('CarbonONE_HEFA_Preliminary_PFD.dxf', makePFD_DXF(), 'application/dxf'));
+      if (calcBtn) calcBtn.addEventListener('click', () => exportDownload('CarbonONE_HEFA_Calculation_Register.csv', makeCalculationCSV(), 'text/csv;charset=utf-8'));
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindDocumentExports, { once: true });
+    else bindDocumentExports();
+
   </script>
+
+<button id="open-document-centre" style="position:fixed;right:18px;bottom:18px;z-index:79;padding:11px 15px;border-radius:10px;background:#0b2536;border:1px solid #38bdf8;color:#e0f2fe;font:700 12px Inter,sans-serif;box-shadow:0 8px 28px #0008;cursor:pointer">▤ Documents & Exports</button>
+<section id="carbonone-export-centre" style="display:none;position:fixed;right:18px;bottom:64px;z-index:80;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 100px);overflow:auto;background:rgba(8,15,29,.97);border:1px solid #334155;border-radius:14px;padding:14px;box-shadow:0 18px 55px #0009;color:#e2e8f0;backdrop-filter:blur(12px)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div><div style="font:700 11px Inter,sans-serif;letter-spacing:.14em;color:#38bdf8">CARBONONE DOCUMENT CENTRE</div><div style="font:600 16px Inter,sans-serif;margin-top:3px">Download project files</div></div><button id="minimise-document-centre" aria-label="Minimise document centre" title="Minimise" style="padding:5px 9px;border-radius:7px;background:#1e293b;border:1px solid #475569;color:#e2e8f0;cursor:pointer">— Minimise</button></div><div id="document-centre-content" style="display:grid;gap:7px"><button id="export-report" style="text-align:left;padding:10px 12px;border-radius:9px;background:#123b32;border:1px solid #1d806b;color:#d1fae5;cursor:pointer"><b>↓ Technical Report (Word DOC)</b><div style="font-size:10px;color:#a7f3d0;margin-top:2px">Microsoft Word document · equipment, process basis & streams</div></button><button id="export-pfd" style="text-align:left;padding:10px 12px;border-radius:9px;background:#172d4a;border:1px solid #32639b;color:#dbeafe;cursor:pointer"><b>↓ AutoCAD PFD (DXF)</b><div style="font-size:10px;color:#bfdbfe;margin-top:2px">Editable schematic · AutoCAD-compatible</div></button><button id="export-calcs" style="text-align:left;padding:10px 12px;border-radius:9px;background:#3a2b13;border:1px solid #926b2d;color:#fef3c7;cursor:pointer"><b>↓ Calculation Register (CSV)</b><div style="font-size:10px;color:#fde68a;margin-top:2px">Equations, required inputs & data gaps · Excel-ready</div></button></div><div id="export-feedback" style="font:10px Inter,sans-serif;color:#94a3b8;margin-top:8px">Generated from current project registries. Missing inputs remain marked.</div></section>
+<script>(function(){const panel=document.getElementById('carbonone-export-centre'),open=document.getElementById('open-document-centre'),min=document.getElementById('minimise-document-centre');if(open&&panel)open.addEventListener('click',()=>{panel.style.display=panel.style.display==='none'?'block':'none';});if(min&&panel)min.addEventListener('click',()=>{panel.style.display='none';});})();</script>
 </body>
 </html>
