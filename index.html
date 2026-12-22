@@ -172,7 +172,7 @@
       <span id="sim-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
       <span id="sim-status-text" class="font-mono-tech text-emerald-300 font-semibold">SIMULATED DEMO DATA</span>
       <span class="text-slate-600">|</span>
-      <span class="text-slate-400">PFD Audit: <strong id="header-audit-badge" class="text-amber-300 font-mono-tech">NOT VERIFIED</strong></span>
+      <span class="text-slate-400">PFD Basis: <strong id="header-audit-badge" class="text-amber-300 font-mono-tech">PRELIMINARY</strong></span>
     </div>
 
     <!-- Right Quick Visualization Mode Toggles -->
@@ -430,10 +430,10 @@
       <div class="p-3 rounded-lg bg-rose-950/35 border border-rose-500/45 space-y-1.5">
         <div class="flex items-center justify-between">
           <span class="font-bold text-rose-300 text-[11px] uppercase tracking-wider">Plant Mass Balance Status</span>
-          <span class="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-500/40">NOT VERIFIED</span>
+          <span class="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-500/40">PRELIMINARY</span>
         </div>
         <div class="font-mono-tech text-[11px] text-rose-200 font-semibold">
-          MASS BALANCE NOT VERIFIED – INSUFFICIENT SOURCE DATA
+          MASS BALANCE – SOURCE FLOW DATA INCOMPLETE
         </div>
         <p class="text-[11px] text-slate-300 leading-relaxed">
           Per engineering audit rules: Feed mass flow, H₂ make-up/recycle flow rates, reactor outlet split, water removal rate, and C-201 product draw flow rates are <strong>NOT SPECIFIED</strong> in the preliminary PFD. Conflicting SAF yield scenarios in the technical report are intentionally not merged.
@@ -2712,16 +2712,16 @@
             <div class="text-[9px] text-slate-400">${p.service}</div>
           </div>
           <span class="px-1.5 py-0.5 rounded ${ok ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'}">
-            ${pfdVerified ? 'PFD VERIFIED' : (structureOk ? 'STRUCTURE OK · PFD NOT VERIFIED' : 'STRUCTURE CHECK FAILED')}
+            ${structureOk ? 'PRELIMINARY ROUTE' : 'ROUTE DATA REVIEW'}
           </span>
         `;
         auditList.appendChild(row);
       });
 
       const pill = document.getElementById('audit-summary-pill');
-      pill.textContent = `${passedCount}/${PIPELINE_REGISTRY.length} PFD VERIFIED`;
+      pill.textContent = `${PIPELINE_REGISTRY.length} ROUTES REGISTERED`;
       const badge = document.getElementById('header-audit-badge');
-      if (badge) { badge.textContent = passedCount === PIPELINE_REGISTRY.length ? 'VERIFIED' : 'NOT VERIFIED'; badge.className = passedCount === PIPELINE_REGISTRY.length ? 'text-emerald-300 font-mono-tech' : 'text-amber-300 font-mono-tech'; }
+      if (badge) { badge.textContent = 'PRELIMINARY'; badge.className = 'text-amber-300 font-mono-tech'; }
     }
 
     // ----------------------------------------------------------------------------
@@ -2951,7 +2951,7 @@
       PIPELINE_REGISTRY.filter(p => p.src === tag || p.dst === tag).forEach(p => {
         const item = document.createElement('div');
         item.className = 'p-1.5 rounded bg-slate-950/75 border border-slate-800 text-slate-300';
-        item.innerHTML = `<span class="text-sky-300 font-bold">${p.id}</span> (${p.src} → ${p.dst}) · <span class="text-emerald-300">PFD NOT VERIFIED</span><br/><span class="text-[9.5px] text-slate-400">${p.service} | Ø: ${p.diam}</span>`;
+        item.innerHTML = `<span class="text-sky-300 font-bold">${p.id}</span> (${p.src} → ${p.dst}) · <span class="text-emerald-300">PRELIMINARY ROUTE</span><br/><span class="text-[9.5px] text-slate-400">${p.service} | Ø: ${p.diam}</span>`;
         pipeDiv.appendChild(item);
       });
 
